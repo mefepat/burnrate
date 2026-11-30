@@ -1,13 +1,16 @@
 use crate::collectors::antigravity_live::sync_antigravity_usage;
 use crate::collectors::claude_oauth::sync_claude_usage;
 use crate::collectors::codex_live::sync_codex_usage;
+use crate::collectors::copilot_live::sync_copilot_usage;
+use crate::collectors::gemini_cli_live::sync_gemini_cli_usage;
 use crate::collectors::collect_all;
 use crate::config::{
     AppPaths, ANTIGRAVITY_POLL_SEC, CLAUDE_FORCE_GAP_SEC, CLAUDE_POLL_SEC, CODEX_POLL_SEC,
-    FORCE_MIN_GAP_SEC, POLL_INTERVAL_MS,
+    COPILOT_POLL_SEC, FORCE_MIN_GAP_SEC, GEMINI_CLI_POLL_SEC, POLL_INTERVAL_MS,
 };
 use crate::engine::analyzer::analyze_providers;
 use crate::engine::insights::build_insights;
+use crate::engine::queue::suggest_tasks;
 use crate::engine::recommender::build_recommendation;
 use crate::detect::{self, DetectedTool};
 use crate::model::Snapshot;
@@ -99,6 +102,24 @@ fn sync_sources(core: &Core, force: bool, active: impl Fn(&str) -> bool) {
                 sync_antigravity_usage(&p.antigravity_daemon_dir, &p.antigravity_usage_cache_file)
             });
         }
+        if active("gemini-cli")
+            && claim(
+                core,
+                "gemini-cli",
+                GEMINI_CLI_POLL_SEC,
+                FORCE_MIN_GAP_SEC,
+                force,
+            )
+        {
+            s.spawn(|| {
+                sync_gemini_cli_usage(&p.gemini_cli_creds_file, &p.gemini_cli_usage_cache_file)
+            });
+        }
+        if active("copilot")
+            && claim(core, "copilot", COPILOT_POLL_SEC, FORCE_MIN_GAP_SEC, force)
+        {
+            s.spawn(|| sync_copilot_usage(&p.copilot_apps_files, &p.copilot_usage_cache_file));
+        }
     });
 }
 
@@ -117,8 +138,10 @@ pub fn refresh(app: &AppHandle, core: &Core, notify: bool, force: bool) -> Snaps
     let recommendation = build_recommendation(&providers);
     let insights = build_insights(&providers, &state.settings, now_sec, &core.paths);
 
+    let task_suggestions = suggest_tasks(&providers, &state.tasks, now_sec);
+
     if notify {
-        evaluate_and_notify(&providers, &core.paths.state_file, now_sec, |t, b| {
+        evaluate_and_notify(&providers, &task_suggestions, &core.paths.state_file, now_sec, |t, b| {
             send_native_toast(app, t, b).is_ok()
         });
     }
@@ -130,6 +153,8 @@ pub fn refresh(app: &AppHandle, core: &Core, notify: bool, force: bool) -> Snaps
         insights,
         settings: state.settings,
         tools,
+        tasks: state.tasks,
+        task_suggestions,
     };
 
     if let Ok(mut guard) = core.snapshot.lock() {
@@ -138,6 +163,23 @@ pub fn refresh(app: &AppHandle, core: &Core, notify: bool, force: bool) -> Snaps
 
     let _ = app.emit("snapshot", &snap);
     tray::update_tray(app, core, &snap);
+    snap
+}
+
+/// After a task edit: re-match tasks against the quota already on hand instead of
+/// contacting every service again. Falls back to a full refresh before the first one.
+pub fn refresh_tasks(app: &AppHandle, core: &Core) -> Snapshot {
+    let cached = core.snapshot.lock().ok().and_then(|g| g.clone());
+    let Some(mut snap) = cached else {
+        return refresh(app, core, false, false);
+    };
+    let state = load_state(&core.paths.state_file);
+    snap.task_suggestions = suggest_tasks(&snap.providers, &state.tasks, now_unix_sec());
+    snap.tasks = state.tasks;
+    if let Ok(mut guard) = core.snapshot.lock() {
+        *guard = Some(snap.clone());
+    }
+    let _ = app.emit("snapshot", &snap);
     snap
 }
 

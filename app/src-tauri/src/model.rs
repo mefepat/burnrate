@@ -52,6 +52,58 @@ impl Default for Settings {
 pub struct AppState {
     pub settings: Settings,
     pub sent_notifications: HashMap<String, i64>,
+    /// Work the user plans to do, resurfaced when quota would otherwise go to waste.
+    pub tasks: Vec<PlannedTask>,
+}
+
+/// A planned piece of work. `size` is "small", "medium" or "large" and stands for
+/// roughly 15 / 35 / 70 % of a tool's primary (5-hour) window.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PlannedTask {
+    pub id: String,
+    pub title: String,
+    /// A provider id ("claude", "codex", ...) or "any".
+    pub tool: String,
+    pub size: String,
+    /// Free text; often a ready prompt the user pastes into the agent.
+    pub note: String,
+    pub created_at: i64,
+    pub snoozed_until: Option<i64>,
+    pub done_at: Option<i64>,
+}
+
+impl Default for PlannedTask {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            title: String::new(),
+            tool: "any".to_string(),
+            size: "medium".to_string(),
+            note: String::new(),
+            created_at: 0,
+            snoozed_until: None,
+            done_at: None,
+        }
+    }
+}
+
+/// "Now is a good time for this task on this tool."
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskSuggestion {
+    pub task_id: String,
+    pub provider_id: String,
+    pub provider_name: String,
+    /// "burn" (window ends with quota left), "weekly" (weekly quota ends with quota
+    /// left) or "fresh" (a new window just opened).
+    pub reason: String,
+    /// Free share of the primary window, 0-100.
+    pub free_pct: i64,
+    /// Minutes until the relevant window resets.
+    pub remaining_min: Option<i64>,
+    /// One line for the panel and the notification, e.g. "Claude'da %55 boş, 48 dk sonra sıfırlanıyor".
+    pub context: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -193,6 +245,8 @@ pub struct Snapshot {
     pub insights: Insights,
     pub settings: Settings,
     pub tools: Vec<crate::detect::DetectedTool>,
+    pub tasks: Vec<PlannedTask>,
+    pub task_suggestions: Vec<TaskSuggestion>,
 }
 
 pub fn round1(x: f64) -> f64 {

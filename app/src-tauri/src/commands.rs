@@ -50,6 +50,49 @@ pub async fn update_settings(
     .map_err(|e| e.to_string())
 }
 
+fn now_sec() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// Runs a task edit off the UI thread, then returns the re-matched snapshot.
+async fn with_tasks<F>(app: AppHandle, core: State<'_, Arc<Core>>, edit: F) -> Result<Snapshot, String>
+where
+    F: FnOnce(&std::path::Path) -> Result<(), String> + Send + 'static,
+{
+    let core_arc = Arc::clone(&core);
+    tauri::async_runtime::spawn_blocking(move || {
+        edit(&core_arc.paths.state_file)?;
+        Ok(core::refresh_tasks(&app, &core_arc))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// `payload`: `{title, tool?, size?, note?}`.
+#[tauri::command]
+pub async fn add_task(app: AppHandle, core: State<'_, Arc<Core>>, payload: Value) -> Result<Snapshot, String> {
+    with_tasks(app, core, move |f| store::add_task(&payload, f, now_sec()).map(|_| ())).await
+}
+
+/// `payload`: any of `title, tool, size, note`, plus `done: bool` or `snoozeMinutes: n`.
+#[tauri::command]
+pub async fn update_task(
+    app: AppHandle,
+    core: State<'_, Arc<Core>>,
+    id: String,
+    payload: Value,
+) -> Result<Snapshot, String> {
+    with_tasks(app, core, move |f| store::update_task(&id, &payload, f, now_sec())).await
+}
+
+#[tauri::command]
+pub async fn delete_task(app: AppHandle, core: State<'_, Arc<Core>>, id: String) -> Result<Snapshot, String> {
+    with_tasks(app, core, move |f| store::delete_task(&id, f)).await
+}
+
 #[tauri::command]
 pub async fn test_toast(app: AppHandle) -> Result<ToastResult, String> {
     tauri::async_runtime::spawn_blocking(move || {

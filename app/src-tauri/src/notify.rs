@@ -1,5 +1,5 @@
-use crate::model::AnalyzedProvider;
-use crate::store::{load_state, save_state};
+use crate::model::{AnalyzedProvider, PlannedTask, TaskSuggestion};
+use crate::store::{load_state, lock_state, save_state};
 use std::path::Path;
 
 #[derive(Debug, Clone)]
@@ -10,8 +10,22 @@ pub struct DispatchedNotification {
     pub body: String,
 }
 
+/// Title of the task suggested for this provider at this kind of moment, if any.
+fn suggested_title<'a>(
+    suggestions: &[TaskSuggestion],
+    tasks: &'a [PlannedTask],
+    provider_id: &str,
+    reason: &str,
+) -> Option<&'a str> {
+    let s = suggestions
+        .iter()
+        .find(|s| s.provider_id == provider_id && s.reason == reason)?;
+    tasks.iter().find(|t| t.id == s.task_id).map(|t| t.title.as_str())
+}
+
 pub fn evaluate_and_notify<F>(
     providers: &[AnalyzedProvider],
+    suggestions: &[TaskSuggestion],
     state_file: &Path,
     now_sec: i64,
     mut sender: F,
@@ -19,7 +33,7 @@ pub fn evaluate_and_notify<F>(
 where
     F: FnMut(&str, &str) -> bool,
 {
-    let mut state = load_state(state_file);
+    let state = load_state(state_file);
     if !state.settings.toast_enabled {
         return Vec::new();
     }
@@ -52,7 +66,11 @@ where
             } else {
                 format!("Hakların Yanabilir • {}", provider.name)
             };
-            let body = format!("{} Büyük işlerini şimdi buraya kaydır.", alert.message);
+            let reason = if win_key == "fiveHour" { "burn" } else { "weekly" };
+            let body = match suggested_title(suggestions, &state.tasks, &provider.id, reason) {
+                Some(title) => format!("{} Sıradaki işin: “{title}”.", alert.message),
+                None => format!("{} Büyük işlerini şimdi buraya kaydır.", alert.message),
+            };
 
             if sender(&title, &body) {
                 sent.insert(dedup_key.clone(), now_sec);
@@ -65,9 +83,36 @@ where
         }
     }
 
+    // A fresh window is announced once per window, and only when a task is waiting.
+    for provider in providers {
+        let (Some(title), Some(resets_at)) = (
+            suggested_title(suggestions, &state.tasks, &provider.id, "fresh"),
+            provider.five_hour.resets_at,
+        ) else {
+            continue;
+        };
+        let dedup_key = format!("{}:fresh:{}", provider.id, resets_at);
+        if sent.contains_key(&dedup_key) {
+            continue;
+        }
+        let title_line = format!("Yeni pencere açıldı • {}", provider.name);
+        let body = format!("“{title}” için tam pencere önünde. Şimdi başlamak için iyi zaman.");
+        if sender(&title_line, &body) {
+            sent.insert(dedup_key.clone(), now_sec);
+            dispatched.push(DispatchedNotification {
+                dedup_key,
+                title: title_line,
+                body,
+            });
+        }
+    }
+
     if !dispatched.is_empty() {
-        state.sent_notifications = sent;
-        let _ = save_state(&state, state_file);
+        // Re-read under the lock: settings or tasks may have changed since we loaded.
+        let _guard = lock_state();
+        let mut latest = load_state(state_file);
+        latest.sent_notifications = sent;
+        let _ = save_state(&latest, state_file);
     }
 
     dispatched
@@ -121,7 +166,7 @@ mod tests {
         );
 
         let mut sent_count = 0;
-        let first = evaluate_and_notify(&providers, &tmp_state, now_sec, |_t, _b| {
+        let first = evaluate_and_notify(&providers, &[], &tmp_state, now_sec, |_t, _b| {
             sent_count += 1;
             true
         });
@@ -129,7 +174,7 @@ mod tests {
         assert_eq!(sent_count, 1);
 
         // Within 45m cooldown -> skipped
-        let second = evaluate_and_notify(&providers, &tmp_state, now_sec + 10 * 60, |_t, _b| {
+        let second = evaluate_and_notify(&providers, &[], &tmp_state, now_sec + 10 * 60, |_t, _b| {
             sent_count += 1;
             true
         });
@@ -137,13 +182,65 @@ mod tests {
         assert_eq!(sent_count, 1);
 
         // Past 45m cooldown -> dispatched again
-        let third = evaluate_and_notify(&providers, &tmp_state, now_sec + 46 * 60, |_t, _b| {
+        let third = evaluate_and_notify(&providers, &[], &tmp_state, now_sec + 46 * 60, |_t, _b| {
             sent_count += 1;
             true
         });
         assert_eq!(third.len(), 1);
         assert_eq!(sent_count, 2);
 
+        let _ = fs::remove_file(&tmp_state);
+    }
+
+    #[test]
+    fn names_the_suggested_task_and_announces_fresh_window_once() {
+        use crate::model::PlannedTask;
+        use crate::store::add_task;
+        use serde_json::json;
+
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let tmp_state = std::env::temp_dir().join(format!("burnrate-notify-task-{nanos}.json"));
+        let now_sec = 1_700_000_000;
+        let task: PlannedTask = add_task(&json!({"title": "macOS build"}), &tmp_state, now_sec).unwrap();
+
+        let raw = |used5: f64, resets_in: i64| RawProvider {
+            id: "claude".to_string(),
+            name: "Claude".to_string(),
+            source_type: "live".to_string(),
+            source_label: "CANLI".to_string(),
+            updated_at: None,
+            stale_sec: None,
+            is_stale: false,
+            model: None,
+            five_hour: RawWindow::simple(Some(used5), Some(now_sec + resets_in), FIVE_HOUR_SEC, "active"),
+            seven_day: RawWindow::simple(Some(20.0), Some(now_sec + 4 * 86400), SEVEN_DAY_SEC, "active"),
+            meta: Map::new(),
+        };
+        let settings = crate::model::Settings::default();
+
+        // Burn: the alert names the task.
+        let providers = analyze_providers(vec![raw(40.0, 40 * 60)], &settings, now_sec);
+        let sugg = crate::engine::queue::suggest_tasks(&providers, &[task.clone()], now_sec);
+        let mut bodies = Vec::new();
+        evaluate_and_notify(&providers, &sugg, &tmp_state, now_sec, |_t, b| {
+            bodies.push(b.to_string());
+            true
+        });
+        assert_eq!(bodies.len(), 1);
+        assert!(bodies[0].contains("macOS build"), "{}", bodies[0]);
+
+        // Fresh window: one toast, not repeated on the next poll.
+        let providers = analyze_providers(vec![raw(1.0, FIVE_HOUR_SEC - 5 * 60)], &settings, now_sec);
+        let sugg = crate::engine::queue::suggest_tasks(&providers, &[task], now_sec);
+        let mut count = 0;
+        for _ in 0..2 {
+            evaluate_and_notify(&providers, &sugg, &tmp_state, now_sec, |_t, _b| {
+                count += 1;
+                true
+            });
+        }
+        assert_eq!(count, 1);
+        assert_eq!(load_state(&tmp_state).tasks.len(), 1, "saving the log keeps tasks");
         let _ = fs::remove_file(&tmp_state);
     }
 }

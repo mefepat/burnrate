@@ -8,6 +8,7 @@ import {
 } from "./js/motion.js";
 import { readPrefs, windowTone, providerTone, shownUsage, toneFromUsage } from "./js/tone.js";
 import { reconcileKeyed, setTone } from "./js/dom.js";
+import { initTasks, renderTasks } from "./js/tasks.js";
 
 installSpringTokens();
 
@@ -70,9 +71,17 @@ const PROVIDER_LOGO = {
   codex: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.51 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.2 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.08zM13.26 22.43a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.8.8 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.05v5.58a4.5 4.5 0 0 1-4.49 4.5zm-9.66-4.13a4.47 4.47 0 0 1-.53-3.01l.14.08 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06l-4.84 2.79a4.5 4.5 0 0 1-6.14-1.64zM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.9zm16.6 3.86-5.84-3.38 2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.67a.79.79 0 0 0-.4-.68zm2.01-3.02-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66zM8.31 12.86l-2.02-1.16a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08-4.78 2.76a.8.8 0 0 0-.39.68zm1.1-2.37 2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5z"/>
   </svg>`,
-  // Gemini 4-point star
-  antigravity: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M12 2C12 7.52 16.48 12 22 12C16.48 12 12 16.48 12 22C12 16.48 7.52 12 2 12C7.52 12 12 7.52 12 2Z"/>
+  // Official Google Antigravity mark (LobeHub Icons)
+  antigravity: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
+    <path d="M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z"/>
+  </svg>`,
+  // Official Google Gemini 4-point star (Simple Icons)
+  "gemini-cli": `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"/>
+  </svg>`,
+  // Official GitHub Copilot mark (Simple Icons)
+  copilot: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M23.922 16.997C23.061 18.492 18.063 22.02 12 22.02 5.937 22.02.939 18.492.078 16.997A.641.641 0 0 1 0 16.741v-2.869a.883.883 0 0 1 .053-.22c.372-.935 1.347-2.292 2.605-2.656.167-.429.414-1.055.644-1.517a10.098 10.098 0 0 1-.052-1.086c0-1.331.282-2.499 1.132-3.368.397-.406.89-.717 1.474-.952C7.255 2.937 9.248 1.98 11.978 1.98c2.731 0 4.767.957 6.166 2.093.584.235 1.077.546 1.474.952.85.869 1.132 2.037 1.132 3.368 0 .368-.014.733-.052 1.086.23.462.477 1.088.644 1.517 1.258.364 2.233 1.721 2.605 2.656a.841.841 0 0 1 .053.22v2.869a.641.641 0 0 1-.078.256Zm-11.75-5.992h-.344a4.359 4.359 0 0 1-.355.508c-.77.947-1.918 1.492-3.508 1.492-1.725 0-2.989-.359-3.782-1.259a2.137 2.137 0 0 1-.085-.104L4 11.746v6.585c1.435.779 4.514 2.179 8 2.179 3.486 0 6.565-1.4 8-2.179v-6.585l-.098-.104s-.033.045-.085.104c-.793.9-2.057 1.259-3.782 1.259-1.59 0-2.738-.545-3.508-1.492a4.359 4.359 0 0 1-.355-.508Zm2.328 3.25c.549 0 1 .451 1 1v2c0 .549-.451 1-1 1-.549 0-1-.451-1-1v-2c0-.549.451-1 1-1Zm-5 0c.549 0 1 .451 1 1v2c0 .549-.451 1-1 1-.549 0-1-.451-1-1v-2c0-.549.451-1 1-1Zm3.313-6.185c.136 1.057.403 1.913.878 2.497.442.544 1.134.938 2.344.938 1.573 0 2.292-.337 2.657-.751.384-.435.558-1.15.558-2.361 0-1.14-.243-1.847-.705-2.319-.477-.488-1.319-.862-2.824-1.025-1.487-.161-2.192.138-2.533.529-.269.307-.437.808-.438 1.578v.021c0 .265.021.562.063.893Zm-1.626 0c.042-.331.063-.628.063-.894v-.02c-.001-.77-.169-1.271-.438-1.578-.341-.391-1.046-.69-2.533-.529-1.505.163-2.347.537-2.824 1.025-.462.472-.705 1.179-.705 2.319 0 1.211.175 1.926.558 2.361.365.414 1.084.751 2.657.751 1.21 0 1.902-.394 2.344-.938.475-.584.742-1.44.878-2.497Z"/>
   </svg>`
 };
 
@@ -313,7 +322,9 @@ function createRow(p) {
   const status = document.createElement("div");
   status.className = "col-status";
   status.innerHTML = `<span class="state"></span>`;
-  el.append(createMeter("5 saatlik"), createMeter("Haftalık"), status);
+  const primaryLabel = p.meta?.primaryLabel || "5 saatlik";
+  const secondaryLabel = p.meta?.secondaryLabel || "Haftalık";
+  el.append(createMeter(primaryLabel), createMeter(secondaryLabel), status);
   return el;
 }
 
@@ -327,9 +338,13 @@ function updateRow(el, p, { isNew }, ctx) {
     .filter(Boolean)
     .join(" · ");
 
+  const primaryLabel = p.meta?.primaryLabel || "5 saatlik";
+  const secondaryLabel = p.meta?.secondaryLabel || "Haftalık";
   const [m5, m7] = el.querySelectorAll(".col-meter");
-  updateMeter(m5, p.fiveHour, { label: `${p.name} 5 saatlik kota`, isNew, ...ctx });
-  updateMeter(m7, p.sevenDay, { label: `${p.name} haftalık kota`, isNew, ...ctx });
+  m5.querySelector(".meter-label").textContent = primaryLabel;
+  m7.querySelector(".meter-label").textContent = secondaryLabel;
+  updateMeter(m5, p.fiveHour, { label: `${p.name} ${primaryLabel.toLowerCase()} kota`, isNew, ...ctx });
+  updateMeter(m7, p.sevenDay, { label: `${p.name} ${secondaryLabel.toLowerCase()} kota`, isNew, ...ctx });
 
   const badge = pickRowSeverity(p);
   const stateEl = el.querySelector(".state");
@@ -483,6 +498,7 @@ function renderSnapshot(snapshot) {
   // and it should already have the right width when it is shown.
   syncMiniWidth();
   renderTools(snapshot.tools || [], cfg.disabledTools || []);
+  if (!state.compact) renderTasks(snapshot);
   syncAppearanceControls(cfg, prefs);
 
   if (!snapshot.providers.length) {
@@ -850,5 +866,6 @@ els.btnTestToast.addEventListener("click", async () => {
 });
 
 T.app?.getVersion?.().then((v) => (els.appVersion.textContent = v)).catch(() => {});
+initTasks({ invoke, onSnapshot: renderSnapshot });
 initRealtime();
 setInterval(tickCountdowns, 1000);

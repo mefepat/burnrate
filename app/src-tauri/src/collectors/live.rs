@@ -138,8 +138,33 @@ pub fn build_provider(
     reading: Option<Reading>,
     error: Option<String>,
     model: Option<String>,
+    meta: Map<String, Value>,
+    now: i64,
+) -> RawProvider {
+    build_provider_with_durations(
+        id,
+        name,
+        reading,
+        error,
+        model,
+        meta,
+        now,
+        FIVE_HOUR_SEC,
+        SEVEN_DAY_SEC,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn build_provider_with_durations(
+    id: &str,
+    name: &str,
+    reading: Option<Reading>,
+    error: Option<String>,
+    model: Option<String>,
     mut meta: Map<String, Value>,
     now: i64,
+    primary_duration_sec: i64,
+    secondary_duration_sec: i64,
 ) -> RawProvider {
     if let Some(err) = &error {
         meta.insert("syncHint".to_string(), json!(err));
@@ -154,8 +179,8 @@ pub fn build_provider(
             stale_sec: None,
             is_stale: true,
             model,
-            five_hour: RawWindow::simple(None, None, FIVE_HOUR_SEC, "awaiting_data"),
-            seven_day: RawWindow::simple(None, None, SEVEN_DAY_SEC, "awaiting_data"),
+            five_hour: RawWindow::simple(None, None, primary_duration_sec, "awaiting_data"),
+            seven_day: RawWindow::simple(None, None, secondary_duration_sec, "awaiting_data"),
             meta,
         };
     };
@@ -175,8 +200,8 @@ pub fn build_provider(
         stale_sec,
         is_stale,
         model,
-        five_hour: to_raw_window(r.five_hour, FIVE_HOUR_SEC, now),
-        seven_day: to_raw_window(r.seven_day, SEVEN_DAY_SEC, now),
+        five_hour: to_raw_window(r.five_hour, primary_duration_sec, now),
+        seven_day: to_raw_window(r.seven_day, secondary_duration_sec, now),
         meta,
     }
 }

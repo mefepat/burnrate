@@ -45,7 +45,7 @@ const SPECS: &[Spec] = &[
     Spec {
         id: "gemini-cli",
         name: "Gemini CLI",
-        tracked: false,
+        tracked: true,
         home: &[".gemini/settings.json", ".gemini/oauth_creds.json"],
         config: &[],
         local: &[],
@@ -55,7 +55,7 @@ const SPECS: &[Spec] = &[
     Spec {
         id: "copilot",
         name: "GitHub Copilot",
-        tracked: false,
+        tracked: true,
         home: &[".copilot", ".config/github-copilot"],
         config: &[],
         local: &["github-copilot"],

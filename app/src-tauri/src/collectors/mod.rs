@@ -4,6 +4,10 @@ pub mod claude;
 pub mod claude_oauth;
 pub mod codex;
 pub mod codex_live;
+pub mod copilot;
+pub mod copilot_live;
+pub mod gemini_cli;
+pub mod gemini_cli_live;
 pub mod live;
 
 use crate::config::AppPaths;
@@ -24,6 +28,8 @@ pub fn collect_all(paths: &AppPaths, now_sec: i64) -> Vec<RawProvider> {
             &paths.codex_usage_cache_file,
             now_sec,
         ),
+        gemini_cli::collect_gemini_cli(&paths.gemini_cli_usage_cache_file, now_sec),
+        copilot::collect_copilot(&paths.copilot_usage_cache_file, now_sec),
     ];
     providers.extend(antigravity::collect_antigravity(
         &paths.antigravity_usage_cache_file,
@@ -47,6 +53,11 @@ mod live_tests {
             &p.antigravity_daemon_dir,
             &p.antigravity_usage_cache_file,
         );
+        gemini_cli_live::sync_gemini_cli_usage(
+            &p.gemini_cli_creds_file,
+            &p.gemini_cli_usage_cache_file,
+        );
+        copilot_live::sync_copilot_usage(&p.copilot_apps_files, &p.copilot_usage_cache_file);
         for prov in collect_all(&p, live::now_sec()) {
             println!(
                 "{:<12} {:<10} 5h={:?} ({}) reset={:?} | 7d={:?} ({}) reset={:?} | hint={:?} name={}",

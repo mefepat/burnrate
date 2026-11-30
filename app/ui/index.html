@@ -21,7 +21,6 @@
     <div class="page-shell">
       <header class="top-nav">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true"></span>
           <h1 class="wordmark">Burnrate</h1>
         </div>
 
@@ -77,6 +76,51 @@
             <div class="row-skeleton" aria-hidden="true"></div>
           </div>
           <p id="other-tools" class="other-tools" hidden></p>
+        </section>
+
+        <section id="queue" class="queue" aria-labelledby="queue-title">
+          <div class="queue-head">
+            <div class="queue-heading">
+              <h3 id="queue-title" class="insight-title">Sıradaki işler</h3>
+              <p class="insight-sub">Kota boşa gidecekken ya da yeni pencere açılınca sana hatırlatılır.</p>
+            </div>
+            <button id="btn-add-task" class="btn-text btn-add" type="button" aria-expanded="false" aria-controls="task-form">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              İş ekle
+            </button>
+          </div>
+
+          <div id="queue-now" class="queue-now" aria-live="polite"></div>
+
+          <form id="task-form" class="task-form" hidden novalidate>
+            <input id="task-title" class="text-input task-title-input" type="text" maxlength="120" autocomplete="off" placeholder="Ne yapmayı planlıyorsun?" aria-label="İşin adı" />
+            <div class="task-form-row">
+              <div class="field">
+                <label class="field-label" for="task-tool">Araç</label>
+                <select id="task-tool" class="select"></select>
+              </div>
+              <div class="field">
+                <span class="field-label" id="lbl-task-size">Büyüklük</span>
+                <div class="segmented" role="radiogroup" aria-labelledby="lbl-task-size">
+                  <label title="5 saatlik pencerenin yaklaşık %15'i"><input type="radio" name="taskSize" value="small" /><span>Küçük</span></label>
+                  <label title="5 saatlik pencerenin yaklaşık %35'i"><input type="radio" name="taskSize" value="medium" checked /><span>Orta</span></label>
+                  <label title="5 saatlik pencerenin yaklaşık %70'i"><input type="radio" name="taskSize" value="large" /><span>Büyük</span></label>
+                </div>
+              </div>
+            </div>
+            <textarea id="task-note" class="text-input task-note-input" rows="3" maxlength="4000" placeholder="Not ya da hazır prompt (isteğe bağlı). Önerildiğinde tek tıkla kopyalarsın." aria-label="Not ya da prompt"></textarea>
+            <div class="task-form-actions">
+              <p id="task-form-error" class="form-feedback" role="alert"></p>
+              <button id="btn-cancel-task" class="btn-text" type="button">Vazgeç</button>
+              <button id="btn-save-task" class="btn" type="submit">Ekle</button>
+            </div>
+          </form>
+
+          <ul id="task-list" class="task-list"></ul>
+          <p id="queue-empty" class="queue-empty" hidden>Henüz plan yok. Yapmayı düşündüğün bir işi ekle; kota boşa gidecekken sana hatırlatayım.</p>
+
+          <button id="btn-show-done" class="btn-text btn-inline queue-done-toggle" type="button" aria-expanded="false" aria-controls="done-list" hidden></button>
+          <ul id="done-list" class="task-list is-done" hidden></ul>
         </section>
 
         <section id="insights-strip" class="insights" aria-label="Çalışma ritmi ve abonelik verimi">
