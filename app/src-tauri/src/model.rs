@@ -221,11 +221,29 @@ pub struct PeakWindow {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ToolEfficiency {
+    pub id: String,
+    pub name: String,
+    pub monthly_cost_try: i64,
+    pub weekly_cost_try: i64,
+    pub used_pct: i64,
+    pub weekly_utilized_try: i64,
+    pub weekly_unused_try: i64,
+    pub monthly_utilized_try: i64,
+    pub monthly_unused_try: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Efficiency {
     pub weekly_total_try: i64,
     pub weekly_utilized_try: i64,
     pub weekly_unused_try: i64,
+    pub monthly_total_try: i64,
+    pub monthly_utilized_try: i64,
+    pub monthly_unused_try: i64,
     pub efficiency_pct: Option<i64>,
+    pub per_tool: Vec<ToolEfficiency>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

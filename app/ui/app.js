@@ -20,6 +20,7 @@ const LABEL = currentWin.label;
 const state = {
   snapshot: null,
   theme: "system",
+  view: "quotas",
   compact: LABEL === "minibar" || new URLSearchParams(location.search).get("compact") === "1"
 };
 
@@ -53,6 +54,16 @@ const els = {
   rhythmBars: document.getElementById("rhythm-bars"),
   effPct: document.getElementById("eff-pct"),
   effSummary: document.getElementById("eff-summary"),
+  pnlProfitWeek: document.getElementById("pnl-profit-week"),
+  pnlProfitMonth: document.getElementById("pnl-profit-month"),
+  pnlLossWeek: document.getElementById("pnl-loss-week"),
+  pnlLossMonth: document.getElementById("pnl-loss-month"),
+  pnlBudgetSub: document.getElementById("pnl-budget-sub"),
+  pnlBreakdownWrap: document.getElementById("pnl-breakdown-wrap"),
+  pnlBreakdown: document.getElementById("pnl-breakdown"),
+  tasksTabBadge: document.getElementById("tasks-tab-badge"),
+  quotaTaskHint: document.getElementById("quota-task-hint"),
+  quotaTaskHintText: document.getElementById("quota-task-hint-text"),
   thresholdSummary: document.getElementById("threshold-summary"),
   otherTools: document.getElementById("other-tools"),
   toolsList: document.getElementById("tools-list"),
@@ -573,10 +584,58 @@ function renderInsights(insights) {
 
   if (efficiency?.efficiencyPct != null) {
     animateNumber(els.effPct, Math.round(efficiency.efficiencyPct), (n) => `%${n}`);
-    els.effSummary.textContent = `Haftalık ~₺${efficiency.weeklyTotalTry} abonelik bütçesinin ~₺${efficiency.weeklyUtilizedTry} kısmı değerlendirildi (~₺${efficiency.weeklyUnusedTry} boşta).`;
+    if (els.pnlProfitWeek) {
+      els.pnlProfitWeek.textContent = `+₺${efficiency.weeklyUtilizedTry}`;
+      els.pnlProfitMonth.textContent = `Aylık tahmini +₺${efficiency.monthlyUtilizedTry ?? Math.round(efficiency.weeklyUtilizedTry * 4.33)}`;
+    }
+    if (els.pnlLossWeek) {
+      els.pnlLossWeek.textContent = `-₺${efficiency.weeklyUnusedTry}`;
+      els.pnlLossMonth.textContent = `Aylık tahmini -₺${efficiency.monthlyUnusedTry ?? Math.round(efficiency.weeklyUnusedTry * 4.33)}`;
+    }
+    if (els.pnlBudgetSub) {
+      els.pnlBudgetSub.textContent = `Haftalık ₺${efficiency.weeklyTotalTry} · Aylık ₺${efficiency.monthlyTotalTry ?? Math.round(efficiency.weeklyTotalTry * 4.33)} bütçe`;
+    }
+    els.effSummary.textContent = `Abonelik bütçenin %${efficiency.efficiencyPct} kısmı değerlendirildi; kullanılmayan kısım haftalık ~₺${efficiency.weeklyUnusedTry} zarara karşılık geliyor.`;
   } else {
     setStaticText(els.effPct, "—");
-    els.effSummary.textContent = "Ayarlardan aylık abonelik tutarlarını girersen burada görünür.";
+    if (els.pnlProfitWeek) {
+      els.pnlProfitWeek.textContent = "—";
+      els.pnlProfitMonth.textContent = "";
+    }
+    if (els.pnlLossWeek) {
+      els.pnlLossWeek.textContent = "—";
+      els.pnlLossMonth.textContent = "";
+    }
+    if (els.pnlBudgetSub) els.pnlBudgetSub.textContent = "";
+    els.effSummary.textContent = "Ayarlardan aylık abonelik tutarlarını girersen kâr/zarar hesabı burada görünür.";
+  }
+
+  const perTool = efficiency?.perTool || [];
+  if (els.pnlBreakdownWrap && els.pnlBreakdown) {
+    els.pnlBreakdownWrap.hidden = perTool.length === 0;
+    els.pnlBreakdown.innerHTML = perTool
+      .map(
+        (row) => `
+      <div class="pnl-row">
+        <div class="pnl-row-id">
+          <span class="pnl-row-logo" aria-hidden="true">${providerLogo(row.id) || "•"}</span>
+          <div>
+            <div class="pnl-row-name">${escapeHtml(row.name)}</div>
+            <div class="pnl-row-meta">₺${row.monthlyCostTry}/ay · ₺${row.weeklyCostTry}/hafta</div>
+          </div>
+        </div>
+        <div class="pnl-row-pct">%${row.usedPct}</div>
+        <div class="pnl-row-val tone-ok">
+          <div>+₺${row.weeklyUtilizedTry}<span class="pnl-unit">/hf</span></div>
+          <div class="pnl-row-sub">+₺${row.monthlyUtilizedTry}/ay</div>
+        </div>
+        <div class="pnl-row-val tone-danger">
+          <div>-₺${row.weeklyUnusedTry}<span class="pnl-unit">/hf</span></div>
+          <div class="pnl-row-sub">-₺${row.monthlyUnusedTry}/ay</div>
+        </div>
+      </div>`
+      )
+      .join("");
   }
 }
 
@@ -607,6 +666,7 @@ function renderSnapshot(snapshot) {
   scheduleMiniRotate();
   renderTools(snapshot.tools || [], cfg.disabledTools || []);
   renderUpdateBanner(snapshot.updateAvailable);
+  renderTasksTabSummary(snapshot);
   if (!state.compact) renderTasks(snapshot);
   syncAppearanceControls(cfg, prefs);
 
@@ -632,6 +692,44 @@ function renderSnapshot(snapshot) {
 
   renderInsights(snapshot.insights);
   populateSettingsForm(cfg);
+}
+
+function setView(view) {
+  if (!["quotas", "tasks", "efficiency"].includes(view)) return;
+  state.view = view;
+  document.querySelectorAll(".view-tab").forEach((btn) => {
+    const active = btn.dataset.view === view;
+    btn.setAttribute("aria-selected", String(active));
+  });
+  document.querySelectorAll(".view-panel").forEach((panel) => {
+    panel.hidden = panel.dataset.viewPanel !== view;
+  });
+}
+
+document.querySelectorAll(".view-tab").forEach((btn) => {
+  btn.addEventListener("click", () => setView(btn.dataset.view));
+});
+els.quotaTaskHint?.addEventListener("click", () => setView("tasks"));
+
+function renderTasksTabSummary(snapshot) {
+  const openTasks = (snapshot.tasks || []).filter((t) => !t.doneAt);
+  const suggestions = snapshot.taskSuggestions || [];
+  if (els.tasksTabBadge) {
+    const count = suggestions.length || openTasks.length;
+    els.tasksTabBadge.hidden = count === 0;
+    els.tasksTabBadge.textContent = String(count);
+    els.tasksTabBadge.classList.toggle("is-alert", suggestions.length > 0);
+  }
+  if (els.quotaTaskHint && els.quotaTaskHintText) {
+    const top = suggestions[0];
+    const matched = top && (snapshot.tasks || []).find((t) => t.id === top.taskId);
+    if (top && matched) {
+      els.quotaTaskHint.hidden = false;
+      els.quotaTaskHintText.textContent = `Şimdi başlanabilir: ${matched.title} (${top.context})`;
+    } else {
+      els.quotaTaskHint.hidden = true;
+    }
+  }
 }
 
 function renderUpdateBanner(upd) {
@@ -915,6 +1013,17 @@ document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && "open" in els.drawer.dataset) {
     toggleDrawer(false);
     return;
+  }
+  if (
+    !state.compact &&
+    !ev.ctrlKey &&
+    !ev.altKey &&
+    !ev.metaKey &&
+    !ev.target.closest("input, textarea, select, [contenteditable]")
+  ) {
+    if (ev.key === "1") return setView("quotas");
+    if (ev.key === "2") return setView("tasks");
+    if (ev.key === "3") return setView("efficiency");
   }
   if (state.compact || !ev.ctrlKey || ev.altKey || ev.metaKey) return;
   const key = ev.key.toLowerCase();

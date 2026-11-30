@@ -24,6 +24,15 @@
           <h1 class="wordmark">Burnrate</h1>
         </div>
 
+        <nav class="view-tabs" role="tablist" aria-label="Sayfalar">
+          <button id="tab-quotas" class="view-tab" type="button" role="tab" data-view="quotas" aria-selected="true" aria-controls="panel-quotas">Kotalar</button>
+          <button id="tab-tasks" class="view-tab" type="button" role="tab" data-view="tasks" aria-selected="false" aria-controls="panel-tasks">
+            <span>İşler</span>
+            <span id="tasks-tab-badge" class="tab-badge" hidden></span>
+          </button>
+          <button id="tab-efficiency" class="view-tab" type="button" role="tab" data-view="efficiency" aria-selected="false" aria-controls="panel-efficiency">Verim</button>
+        </nav>
+
         <nav class="nav-actions" aria-label="Kontroller">
           <span id="connection-pill" class="conn" role="status" aria-live="polite">
             <span class="conn-dot" aria-hidden="true"></span>
@@ -64,64 +73,112 @@
           <button id="update-link" class="btn-update" type="button" data-href="https://burnrate.patchtr.com">Güncelle</button>
         </div>
 
-        <section id="action-banner" class="verdict tone-ok" aria-live="polite">
-          <p id="action-badge" class="sc-label">Dengede</p>
-          <h2 id="action-headline" class="verdict-title">Kotalar okunuyor…</h2>
-          <p id="action-detail" class="verdict-sub">Bilgisayarındaki yapay zekâ araçları taranıyor.</p>
-        </section>
+        <!-- VIEW 1: KOTALAR -->
+        <div id="panel-quotas" class="view-panel" role="tabpanel" aria-labelledby="tab-quotas" data-view-panel="quotas">
+          <section id="action-banner" class="verdict tone-ok" aria-live="polite">
+            <p id="action-badge" class="sc-label">Dengede</p>
+            <h2 id="action-headline" class="verdict-title">Kotalar okunuyor…</h2>
+            <p id="action-detail" class="verdict-sub">Bilgisayarındaki yapay zekâ araçları taranıyor.</p>
+          </section>
 
-        <section class="tools" aria-label="Araç kotaları">
-          <div class="tools-head" aria-hidden="true">
-            <span>Araç</span>
-            <span>5 saatlik</span>
-            <span>Haftalık</span>
-            <span>Durum</span>
-          </div>
-          <div id="providers-grid" class="tools-body">
-            <div class="row-skeleton" aria-hidden="true"></div>
-            <div class="row-skeleton" aria-hidden="true"></div>
-          </div>
-          <p id="other-tools" class="other-tools" hidden></p>
-        </section>
+          <button id="quota-task-hint" class="quota-task-hint" type="button" hidden>
+            <span class="quota-task-hint-dot" aria-hidden="true"></span>
+            <span id="quota-task-hint-text"></span>
+            <span class="quota-task-hint-cta">İşlere git →</span>
+          </button>
 
-        <section id="queue" class="queue" aria-labelledby="queue-title">
-          <div class="queue-head">
-            <div class="queue-heading">
-              <h3 id="queue-title" class="insight-title">Sıradaki işler</h3>
-              <p class="insight-sub">Kota boşa gidecekken ya da yeni pencere açılınca sana hatırlatılır.</p>
+          <section class="tools" aria-label="Araç kotaları">
+            <div class="tools-head" aria-hidden="true">
+              <span>Araç</span>
+              <span>5 saatlik</span>
+              <span>Haftalık</span>
+              <span>Durum</span>
             </div>
-            <button id="btn-add-task" class="btn-text btn-add" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="task-modal">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-              İş ekle
-            </button>
-          </div>
+            <div id="providers-grid" class="tools-body">
+              <div class="row-skeleton" aria-hidden="true"></div>
+              <div class="row-skeleton" aria-hidden="true"></div>
+            </div>
+            <p id="other-tools" class="other-tools" hidden></p>
+          </section>
+        </div>
 
-          <div id="queue-now" class="queue-now" aria-live="polite"></div>
+        <!-- VIEW 2: İŞLER -->
+        <div id="panel-tasks" class="view-panel" role="tabpanel" aria-labelledby="tab-tasks" data-view-panel="tasks" hidden>
+          <section id="queue" class="queue queue-standalone" aria-labelledby="queue-title">
+            <div class="queue-head">
+              <div class="queue-heading">
+                <h2 id="queue-title" class="view-title">Sıradaki işler</h2>
+                <p class="insight-sub">Kota boşa gidecekken ya da yeni pencere açılınca sana hatırlatılır.</p>
+              </div>
+              <button id="btn-add-task" class="btn-text btn-add" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="task-modal">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                İş ekle
+              </button>
+            </div>
 
-          <ul id="task-list" class="task-list"></ul>
-          <p id="queue-empty" class="queue-empty" hidden>Henüz plan yok. Yapmayı düşündüğün bir işi ekle; kota boşa gidecekken sana hatırlatayım.</p>
+            <div id="queue-now" class="queue-now" aria-live="polite"></div>
 
-          <button id="btn-show-done" class="btn-text btn-inline queue-done-toggle" type="button" aria-expanded="false" aria-controls="done-list" hidden></button>
-          <ul id="done-list" class="task-list is-done" hidden></ul>
-        </section>
+            <ul id="task-list" class="task-list"></ul>
+            <p id="queue-empty" class="queue-empty" hidden>Henüz plan yok. Yapmayı düşündüğün bir işi ekle; kota boşa gidecekken sana hatırlatayım.</p>
 
-        <section id="insights-strip" class="insights" aria-label="Çalışma ritmi ve abonelik verimi">
-          <div class="insight">
-            <h3 class="insight-title">En yoğun saatlerin</h3>
-            <p id="peak-window-label" class="insight-sub">Son 7 gün</p>
+            <button id="btn-show-done" class="btn-text btn-inline queue-done-toggle" type="button" aria-expanded="false" aria-controls="done-list" hidden></button>
+            <ul id="done-list" class="task-list is-done" hidden></ul>
+          </section>
+        </div>
+
+        <!-- VIEW 3: VERİM (KÂR / ZARAR & RİTİM) -->
+        <div id="panel-efficiency" class="view-panel" role="tabpanel" aria-labelledby="tab-efficiency" data-view-panel="efficiency" hidden>
+          <section class="pnl-section" aria-labelledby="pnl-title">
+            <div class="pnl-head">
+              <div>
+                <h2 id="pnl-title" class="view-title">Abonelik kâr ve zararı</h2>
+                <p id="eff-summary" class="insight-sub"></p>
+              </div>
+            </div>
+
+            <div class="pnl-grid">
+              <div class="pnl-stat">
+                <span class="sc-label pnl-label">Değerlendirilen (Kâr)</span>
+                <div id="pnl-profit-week" class="pnl-value tone-ok">—</div>
+                <p id="pnl-profit-month" class="pnl-sub"></p>
+              </div>
+              <div class="pnl-stat">
+                <span class="sc-label pnl-label">Boşa giden (Zarar)</span>
+                <div id="pnl-loss-week" class="pnl-value tone-danger">—</div>
+                <p id="pnl-loss-month" class="pnl-sub"></p>
+              </div>
+              <div class="pnl-stat">
+                <span class="sc-label pnl-label">Haftalık verim</span>
+                <div id="eff-pct" class="pnl-value">—</div>
+                <p id="pnl-budget-sub" class="pnl-sub"></p>
+              </div>
+            </div>
+
+            <div id="pnl-breakdown-wrap" class="pnl-breakdown-wrap" hidden>
+              <div class="pnl-table-head" aria-hidden="true">
+                <span>Araç</span>
+                <span>Kullanım</span>
+                <span>Değerlendirilen</span>
+                <span>Boşa giden</span>
+              </div>
+              <div id="pnl-breakdown" class="pnl-breakdown"></div>
+            </div>
+          </section>
+
+          <section id="insights-strip" class="rhythm-section" aria-label="Çalışma ritmi">
+            <div class="rhythm-head">
+              <div>
+                <h3 class="insight-title">En yoğun saatlerin</h3>
+                <p id="peak-window-label" class="insight-sub">Son 7 gün</p>
+              </div>
+              <p id="threshold-summary" class="insight-foot"></p>
+            </div>
             <div id="rhythm-bars" class="rhythm" aria-hidden="true"></div>
             <div class="rhythm-axis" aria-hidden="true">
               <span>00</span><span>06</span><span>12</span><span>18</span><span>23</span>
             </div>
-          </div>
-
-          <div class="insight">
-            <h3 class="insight-title">Haftalık verim</h3>
-            <div id="eff-pct" class="eff-metric">—</div>
-            <p id="eff-summary" class="insight-sub"></p>
-            <p id="threshold-summary" class="insight-foot"></p>
-          </div>
-        </section>
+          </section>
+        </div>
       </main>
 
       <footer class="site-foot">

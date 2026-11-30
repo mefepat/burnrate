@@ -1,5 +1,7 @@
 use crate::config::{AppPaths, SEVEN_DAY_SEC};
-use crate::model::{parse_num, AnalyzedProvider, Efficiency, Insights, PeakWindow, Settings};
+use crate::model::{
+    parse_num, AnalyzedProvider, Efficiency, Insights, PeakWindow, Settings, ToolEfficiency,
+};
 use chrono::{Local, TimeZone, Timelike};
 use std::fs;
 use std::path::Path;
@@ -121,6 +123,9 @@ pub fn find_peak_five_hour_block(buckets: &[u64]) -> PeakWindow {
 pub fn compute_efficiency(providers: &[AnalyzedProvider], settings: &Settings) -> Efficiency {
     let mut weekly_total_try = 0.0_f64;
     let mut weekly_utilized_try = 0.0_f64;
+    let mut monthly_total_try = 0.0_f64;
+    let mut monthly_utilized_try = 0.0_f64;
+    let mut per_tool: Vec<ToolEfficiency> = Vec::new();
 
     // Antigravity can show several quota-group rows; its subscription is split across them.
     let antigravity_rows = providers
@@ -141,8 +146,10 @@ pub fn compute_efficiency(providers: &[AnalyzedProvider], settings: &Settings) -
         if monthly <= 0 {
             continue;
         }
-        let weekly = monthly as f64 / 4.33;
+        let monthly_f = monthly as f64;
+        let weekly = monthly_f / 4.33;
         weekly_total_try += weekly;
+        monthly_total_try += monthly_f;
 
         let mut ratio = 0.0_f64;
         if let Some(u7) = p.seven_day.used_pct {
@@ -157,7 +164,25 @@ pub fn compute_efficiency(providers: &[AnalyzedProvider], settings: &Settings) -
             }
         }
 
-        weekly_utilized_try += weekly * ratio;
+        let tool_w_util = weekly * ratio;
+        let tool_m_util = monthly_f * ratio;
+        weekly_utilized_try += tool_w_util;
+        monthly_utilized_try += tool_m_util;
+
+        let tool_w_total = weekly.round() as i64;
+        let tool_w_u = tool_w_util.round() as i64;
+        let tool_m_u = tool_m_util.round() as i64;
+        per_tool.push(ToolEfficiency {
+            id: p.id.clone(),
+            name: p.name.clone(),
+            monthly_cost_try: monthly,
+            weekly_cost_try: tool_w_total,
+            used_pct: (ratio * 100.0).round() as i64,
+            weekly_utilized_try: tool_w_u,
+            weekly_unused_try: (weekly - tool_w_util).round().max(0.0) as i64,
+            monthly_utilized_try: tool_m_u,
+            monthly_unused_try: (monthly_f - tool_m_util).round().max(0.0) as i64,
+        });
     }
 
     let efficiency_pct = if weekly_total_try > 0.0 {
@@ -169,12 +194,19 @@ pub fn compute_efficiency(providers: &[AnalyzedProvider], settings: &Settings) -
     let total_round = weekly_total_try.round() as i64;
     let util_round = weekly_utilized_try.round() as i64;
     let unused_round = (weekly_total_try - weekly_utilized_try).round().max(0.0) as i64;
+    let m_total_round = monthly_total_try.round() as i64;
+    let m_util_round = monthly_utilized_try.round() as i64;
+    let m_unused_round = (monthly_total_try - monthly_utilized_try).round().max(0.0) as i64;
 
     Efficiency {
         weekly_total_try: total_round,
         weekly_utilized_try: util_round,
         weekly_unused_try: unused_round,
+        monthly_total_try: m_total_round,
+        monthly_utilized_try: m_util_round,
+        monthly_unused_try: m_unused_round,
         efficiency_pct,
+        per_tool,
     }
 }
 

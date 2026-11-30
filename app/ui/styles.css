@@ -1712,3 +1712,293 @@ html[data-theme="dark"] .task-modal-backdrop {
   color: var(--danger);
   border-color: color-mix(in srgb, var(--danger) 35%, var(--border-soft));
 }
+
+/* ---------- 3-Tab Navigation (Kotalar · İşler · Verim) ---------- */
+.view-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+
+.view-tab {
+  appearance: none;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+}
+
+.view-tab:hover {
+  color: var(--ink);
+}
+
+.view-tab[aria-selected="true"] {
+  background: var(--ink);
+  color: var(--background);
+}
+
+.tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.view-tab[aria-selected="true"] .tab-badge {
+  background: color-mix(in srgb, var(--background) 20%, transparent);
+  color: var(--background);
+}
+
+.tab-badge.is-alert {
+  background: var(--warn);
+  color: #111111;
+}
+
+.view-panel[hidden] {
+  display: none;
+}
+
+.view-panel {
+  animation: view-fade-in 200ms var(--ease-out);
+}
+
+@keyframes view-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.view-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.queue-standalone {
+  padding-top: 28px;
+  border-bottom: 0;
+}
+
+/* Compact task suggestion strip on the Kotalar view */
+.quota-task-hint {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 11px 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--border-soft));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--warn) 8%, var(--surface));
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.84rem;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out);
+}
+
+.quota-task-hint:hover {
+  border-color: var(--warn);
+}
+
+.quota-task-hint[hidden] {
+  display: none;
+}
+
+.quota-task-hint-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--warn);
+  flex-shrink: 0;
+}
+
+.quota-task-hint-cta {
+  margin-left: auto;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--warn);
+  white-space: nowrap;
+}
+
+/* ---------- Profit / Loss ("Verim") View ---------- */
+.pnl-section {
+  padding: 28px 0 32px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.pnl-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.pnl-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  padding: 20px 0;
+  border-top: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.pnl-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pnl-stat + .pnl-stat {
+  padding-left: 20px;
+  border-left: 1px solid var(--border-soft);
+}
+
+.pnl-label {
+  color: var(--faint);
+}
+
+.pnl-value {
+  font-family: var(--font-serif);
+  font-size: 2.6rem;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.pnl-sub {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pnl-breakdown-wrap {
+  margin-top: 24px;
+}
+
+.pnl-breakdown-wrap[hidden] {
+  display: none;
+}
+
+.pnl-table-head,
+.pnl-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) 90px minmax(120px, 1fr) minmax(120px, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.pnl-table-head {
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--border-soft);
+  font-family: var(--font-serif-sc);
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  color: var(--faint);
+}
+
+.pnl-row {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.pnl-row-id {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pnl-row-logo {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+
+.pnl-row-name {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.pnl-row-meta {
+  font-size: 0.75rem;
+  color: var(--faint);
+}
+
+.pnl-row-pct {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.pnl-row-val {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.pnl-unit {
+  font-size: 0.75rem;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.pnl-row-sub {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.rhythm-section {
+  padding: 28px 0 12px;
+}
+
+.rhythm-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 720px) {
+  .pnl-grid {
+    grid-template-columns: 1fr;
+  }
+  .pnl-stat + .pnl-stat {
+    padding-left: 0;
+    padding-top: 16px;
+    border-left: 0;
+    border-top: 1px solid var(--border-soft);
+  }
+}
