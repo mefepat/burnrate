@@ -1527,3 +1527,188 @@ html[data-theme="dark"] .task-modal-backdrop {
     transition: none !important;
   }
 }
+
+/* ---------- Custom dropdown ("Araç") & colored size indicators ---------- */
+.task-modal-dialog {
+  overflow: visible;
+}
+
+.custom-select {
+  position: relative;
+  min-width: 196px;
+}
+
+.custom-select-trigger {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border-mid);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 180ms var(--ease-out), background-color 180ms var(--ease-out);
+}
+
+.custom-select-trigger:hover {
+  border-color: var(--ink);
+}
+
+.custom-select[data-open] .custom-select-trigger,
+.custom-select-trigger:focus-visible {
+  outline: none;
+  border-color: var(--ink);
+  background: var(--surface-2);
+}
+
+.custom-select-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-select-chevron {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 200ms var(--ease-out);
+}
+
+.custom-select[data-open] .custom-select-chevron {
+  transform: rotate(180deg);
+}
+
+.custom-select-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--border-mid);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border-soft);
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+  transform-origin: top center;
+  transition: opacity 150ms var(--ease-fade), transform 200ms var(--ease-out);
+}
+
+.custom-select[data-open] .custom-select-menu {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.custom-select-menu[hidden] {
+  display: none;
+}
+
+.custom-select-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 0.875rem;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-fade), color 140ms var(--ease-fade);
+}
+
+.custom-select-opt:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.custom-select-opt.is-selected {
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.opt-check {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+
+.custom-select-opt.is-selected .opt-check {
+  opacity: 1;
+}
+
+/* Size segmented control with functional color dots (small=green, medium=amber, large=red) */
+.size-segmented .size-opt span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+}
+
+.size-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.size-small .size-dot { background: var(--ok); }
+.size-medium .size-dot { background: var(--warn); }
+.size-large .size-dot { background: var(--danger); }
+
+.size-small input:checked + span {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, var(--surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 40%, var(--border-soft));
+}
+
+.size-medium input:checked + span {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, var(--surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 40%, var(--border-soft));
+}
+
+.size-large input:checked + span {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, var(--surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 40%, var(--border-soft));
+}
+
+/* Matching subtle color accents in the task list badges */
+.task-size[data-size="small"] {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 35%, var(--border-soft));
+}
+
+.task-size[data-size="medium"] {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 35%, var(--border-soft));
+}
+
+.task-size[data-size="large"] {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border-soft));
+}

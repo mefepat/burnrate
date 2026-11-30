@@ -37,6 +37,10 @@ const els = {
   form: $("task-form"),
   title: $("task-title"),
   tool: $("task-tool"),
+  toolSelect: $("task-tool-select"),
+  toolTrigger: $("task-tool-trigger"),
+  toolLabel: $("task-tool-label"),
+  toolMenu: $("task-tool-menu"),
   note: $("task-note"),
   error: $("task-form-error"),
   cancel: $("btn-cancel-task"),
@@ -147,13 +151,48 @@ function renderNow(suggestions, tasks) {
   return new Set(items.map((s) => s.taskId));
 }
 
+function setToolValue(id) {
+  const val = id || "any";
+  els.tool.value = val;
+  if (els.toolLabel) els.toolLabel.textContent = toolName(val);
+  if (els.toolMenu) {
+    els.toolMenu.querySelectorAll("[role='option']").forEach((opt) => {
+      const selected = opt.dataset.value === val;
+      opt.setAttribute("aria-selected", String(selected));
+      opt.classList.toggle("is-selected", selected);
+    });
+  }
+}
+
+function toggleToolMenu(open) {
+  if (!els.toolSelect || !els.toolMenu || !els.toolTrigger) return;
+  const next = open ?? els.toolMenu.hidden;
+  els.toolTrigger.setAttribute("aria-expanded", String(next));
+  if (next) {
+    els.toolMenu.hidden = false;
+    void els.toolMenu.offsetWidth;
+    els.toolSelect.dataset.open = "";
+  } else {
+    delete els.toolSelect.dataset.open;
+    els.toolMenu.hidden = true;
+  }
+}
+
 function fillToolSelect(selected) {
   const ids = new Set(["any", ...(last?.providers || []).map((p) => p.id)]);
   if (selected) ids.add(selected);
-  els.tool.innerHTML = [...ids]
-    .map((id) => `<option value="${id}">${toolName(id).replace(/</g, "&lt;")}</option>`)
-    .join("");
-  els.tool.value = selected || "any";
+  const val = selected || "any";
+  if (els.toolMenu) {
+    els.toolMenu.innerHTML = [...ids]
+      .map((id) => {
+        const label = toolName(id).replace(/</g, "&lt;");
+        const sel = id === val;
+        return `<li role="option" class="custom-select-opt${sel ? " is-selected" : ""}" data-value="${id}" aria-selected="${sel}" tabindex="-1"><span>${label}</span><svg class="opt-check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5"/></svg></li>`;
+      })
+      .join("");
+  }
+  setToolValue(val);
+  toggleToolMenu(false);
 }
 
 export function renderTasks(snapshot) {
@@ -211,6 +250,7 @@ function openForm(task) {
 function closeForm() {
   if (!els.modal || els.modal.hidden) return;
   clearTimeout(modalHideTimer);
+  toggleToolMenu(false);
   editingId = null;
   delete els.modal.dataset.open;
   els.addBtn.setAttribute("aria-expanded", "false");
@@ -294,12 +334,30 @@ export function initTasks(opts) {
   els.cancel.addEventListener("click", closeForm);
   els.modalClose?.addEventListener("click", closeForm);
   els.modalBackdrop?.addEventListener("click", closeForm);
+  els.toolTrigger?.addEventListener("click", () => toggleToolMenu());
+  els.toolMenu?.addEventListener("click", (ev) => {
+    const opt = ev.target.closest("[role='option']");
+    if (!opt) return;
+    setToolValue(opt.dataset.value);
+    toggleToolMenu(false);
+    els.toolTrigger?.focus({ preventScroll: true });
+  });
+  document.addEventListener("click", (ev) => {
+    if (els.toolSelect && !els.toolSelect.contains(ev.target)) {
+      toggleToolMenu(false);
+    }
+  });
   els.form.addEventListener("submit", submitForm);
   document.addEventListener("keydown", (ev) => {
     if (!isModalOpen()) return;
     if (ev.key === "Escape") {
       ev.stopPropagation();
-      closeForm();
+      if (els.toolMenu && !els.toolMenu.hidden) {
+        toggleToolMenu(false);
+        els.toolTrigger?.focus({ preventScroll: true });
+      } else {
+        closeForm();
+      }
     } else if (ev.key === "Enter" && ev.ctrlKey) {
       submitForm(ev);
     }

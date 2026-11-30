@@ -275,15 +275,29 @@
           <input id="task-title" class="text-input task-title-input" type="text" maxlength="120" autocomplete="off" placeholder="Ne yapmayı planlıyorsun?" aria-label="İşin adı" />
           <div class="task-form-row">
             <div class="field">
-              <label class="field-label" for="task-tool">Araç</label>
-              <select id="task-tool" class="select"></select>
+              <span class="field-label" id="lbl-task-tool">Araç</span>
+              <div class="custom-select" id="task-tool-select">
+                <input type="hidden" id="task-tool" name="taskTool" value="any" />
+                <button
+                  id="task-tool-trigger"
+                  class="custom-select-trigger"
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-labelledby="lbl-task-tool task-tool-label"
+                >
+                  <span id="task-tool-label" class="custom-select-label">Farketmez</span>
+                  <svg class="custom-select-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+                </button>
+                <ul id="task-tool-menu" class="custom-select-menu" role="listbox" aria-labelledby="lbl-task-tool" hidden></ul>
+              </div>
             </div>
             <div class="field">
               <span class="field-label" id="lbl-task-size">Büyüklük</span>
-              <div class="segmented" role="radiogroup" aria-labelledby="lbl-task-size">
-                <label title="5 saatlik pencerenin yaklaşık %15'i"><input type="radio" name="taskSize" value="small" /><span>Küçük</span></label>
-                <label title="5 saatlik pencerenin yaklaşık %35'i"><input type="radio" name="taskSize" value="medium" checked /><span>Orta</span></label>
-                <label title="5 saatlik pencerenin yaklaşık %70'i"><input type="radio" name="taskSize" value="large" /><span>Büyük</span></label>
+              <div class="segmented size-segmented" role="radiogroup" aria-labelledby="lbl-task-size">
+                <label class="size-opt size-small" title="5 saatlik pencerenin yaklaşık %15'i"><input type="radio" name="taskSize" value="small" /><span><i class="size-dot" aria-hidden="true"></i>Küçük</span></label>
+                <label class="size-opt size-medium" title="5 saatlik pencerenin yaklaşık %35'i"><input type="radio" name="taskSize" value="medium" checked /><span><i class="size-dot" aria-hidden="true"></i>Orta</span></label>
+                <label class="size-opt size-large" title="5 saatlik pencerenin yaklaşık %70'i"><input type="radio" name="taskSize" value="large" /><span><i class="size-dot" aria-hidden="true"></i>Büyük</span></label>
               </div>
             </div>
           </div>
