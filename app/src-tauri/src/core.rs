@@ -1,0 +1,171 @@
+use crate::collectors::antigravity_live::sync_antigravity_usage;
+use crate::collectors::claude_oauth::sync_claude_usage;
+use crate::collectors::codex_live::sync_codex_usage;
+use crate::collectors::collect_all;
+use crate::config::{
+    AppPaths, ANTIGRAVITY_POLL_SEC, CLAUDE_FORCE_GAP_SEC, CLAUDE_POLL_SEC, CODEX_POLL_SEC,
+    FORCE_MIN_GAP_SEC, POLL_INTERVAL_MS,
+};
+use crate::engine::analyzer::analyze_providers;
+use crate::engine::insights::build_insights;
+use crate::engine::recommender::build_recommendation;
+use crate::detect::{self, DetectedTool};
+use crate::model::Snapshot;
+use crate::notify::evaluate_and_notify;
+use crate::store::{ensure_dir, load_state};
+use crate::tray::{self, TrayLevel};
+use std::collections::HashMap;
+use std::fs;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Emitter};
+use tauri_plugin_notification::NotificationExt;
+
+pub struct Core {
+    pub paths: AppPaths,
+    pub snapshot: Mutex<Option<Snapshot>>,
+    /// Last contact time per live source ("claude", "codex", "antigravity").
+    pub last_sync: Mutex<HashMap<&'static str, Instant>>,
+    pub last_tray_level: Mutex<Option<TrayLevel>>,
+}
+
+impl Core {
+    pub fn new(paths: AppPaths) -> Self {
+        let _ = ensure_dir(&paths.data_dir);
+        Self {
+            paths,
+            snapshot: Mutex::new(None),
+            last_sync: Mutex::new(HashMap::new()),
+            last_tray_level: Mutex::new(None),
+        }
+    }
+}
+
+fn now_unix_sec() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+pub fn send_native_toast(app: &AppHandle, title: &str, body: &str) -> Result<(), String> {
+    app.notification()
+        .builder()
+        .title(title)
+        .body(body)
+        .show()
+        .map_err(|e| e.to_string())
+}
+
+/// Claims a source for syncing if its poll interval (or, when forced, the minimum gap)
+/// has passed since the last attempt.
+fn claim(
+    core: &Core,
+    key: &'static str,
+    interval_sec: u64,
+    force_gap_sec: u64,
+    force: bool,
+) -> bool {
+    let Ok(mut map) = core.last_sync.lock() else {
+        return false;
+    };
+    let gap = Duration::from_secs(if force { force_gap_sec } else { interval_sec });
+    if map.get(key).is_some_and(|t| t.elapsed() < gap) {
+        return false;
+    }
+    map.insert(key, Instant::now());
+    true
+}
+
+/// Contacts the live sources that are due, in parallel.
+fn sync_sources(core: &Core, force: bool, active: impl Fn(&str) -> bool) {
+    let p = &core.paths;
+    std::thread::scope(|s| {
+        if active("claude") && claim(core, "claude", CLAUDE_POLL_SEC, CLAUDE_FORCE_GAP_SEC, force) {
+            s.spawn(|| sync_claude_usage(&p.claude_creds_file, &p.claude_usage_cache_file));
+        }
+        if active("codex") && claim(core, "codex", CODEX_POLL_SEC, FORCE_MIN_GAP_SEC, force) {
+            s.spawn(|| sync_codex_usage(&p.codex_auth_file, &p.codex_usage_cache_file));
+        }
+        if active("antigravity")
+            && claim(
+            core,
+            "antigravity",
+            ANTIGRAVITY_POLL_SEC,
+            FORCE_MIN_GAP_SEC,
+            force,
+        ) {
+            s.spawn(|| {
+                sync_antigravity_usage(&p.antigravity_daemon_dir, &p.antigravity_usage_cache_file)
+            });
+        }
+    });
+}
+
+pub fn refresh(app: &AppHandle, core: &Core, notify: bool, force: bool) -> Snapshot {
+    let state = load_state(&core.paths.state_file);
+    let tools: Vec<DetectedTool> = detect::detect_tools();
+    let disabled = state.settings.disabled_tools.clone();
+    let active = |id: &str| detect::is_active(&tools, &disabled, id);
+    sync_sources(core, force, &active);
+    let now_sec = now_unix_sec();
+    let raw_providers: Vec<_> = collect_all(&core.paths, now_sec)
+        .into_iter()
+        .filter(|p| active(detect::tool_id_for_provider(&p.id)))
+        .collect();
+    let providers = analyze_providers(raw_providers, &state.settings, now_sec);
+    let recommendation = build_recommendation(&providers);
+    let insights = build_insights(&providers, &state.settings, now_sec, &core.paths);
+
+    if notify {
+        evaluate_and_notify(&providers, &core.paths.state_file, now_sec, |t, b| {
+            send_native_toast(app, t, b).is_ok()
+        });
+    }
+
+    let snap = Snapshot {
+        generated_at: now_sec,
+        providers,
+        recommendation,
+        insights,
+        settings: state.settings,
+        tools,
+    };
+
+    if let Ok(mut guard) = core.snapshot.lock() {
+        *guard = Some(snap.clone());
+    }
+
+    let _ = app.emit("snapshot", &snap);
+    tray::update_tray(app, core, &snap);
+    snap
+}
+
+pub fn start_background_loop(app: AppHandle, core: Arc<Core>) {
+    std::thread::spawn(move || {
+        let mut last_live_mtime = fs::metadata(&core.paths.claude_live_file)
+            .and_then(|m| m.modified())
+            .ok();
+
+        // Startup: fetch everything immediately so the first screen is already exact.
+        refresh(&app, &core, true, true);
+        let mut last_poll = Instant::now();
+
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+
+            let current_mtime = fs::metadata(&core.paths.claude_live_file)
+                .and_then(|m| m.modified())
+                .ok();
+            if current_mtime != last_live_mtime {
+                last_live_mtime = current_mtime;
+                std::thread::sleep(Duration::from_millis(350));
+                refresh(&app, &core, true, false);
+                last_poll = Instant::now();
+            } else if last_poll.elapsed() >= Duration::from_millis(POLL_INTERVAL_MS) {
+                refresh(&app, &core, true, false);
+                last_poll = Instant::now();
+            }
+        }
+    });
+}

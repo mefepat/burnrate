@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-11-30T14:21:46.171Z",
+        "reason": "brand: patchtr.com's own font stack uses Inter (patch-automation-main/web/src/lib/fonts.ts); app follows Patch branding at user's request"
+      }
+    ]
+  }
+}

@@ -1,0 +1,267 @@
+//! Shared plumbing for "live" quota sources (Claude OAuth usage, Codex wham/usage,
+//! Antigravity local language server). Each source writes a small JSON cache so the
+//! last good reading survives failures, restarts and rate limits; collectors only read
+//! these caches and never estimate percentages.
+
+use crate::config::{FIVE_HOUR_SEC, SEVEN_DAY_SEC};
+use crate::model::{RawProvider, RawWindow};
+use crate::store::atomic_write_json;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+use std::fs;
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LiveWindow {
+    pub used_pct: f64,
+    pub resets_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LiveGroup {
+    pub name: String,
+    pub five_hour: Option<LiveWindow>,
+    pub seven_day: Option<LiveWindow>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LiveCache {
+    /// Last time a request succeeded (the windows below are from then).
+    pub ok_at: Option<i64>,
+    /// Last time any attempt was made.
+    pub checked_at: Option<i64>,
+    /// HTTP status (or 0 for "source not reachable") of the last attempt.
+    pub status: Option<u16>,
+    /// Short, user-facing reason of the last failure (None after a success).
+    pub error: Option<String>,
+    /// Do not contact the source again before this time (429 Retry-After etc).
+    pub retry_after_until: Option<i64>,
+    pub plan: Option<String>,
+    pub five_hour: Option<LiveWindow>,
+    pub seven_day: Option<LiveWindow>,
+    pub groups: Vec<LiveGroup>,
+}
+
+pub fn now_sec() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+pub fn read_cache(path: &Path) -> Option<LiveCache> {
+    let raw = fs::read_to_string(path).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+pub fn write_success(path: &Path, mut fresh: LiveCache) {
+    let ts = now_sec();
+    fresh.ok_at = Some(ts);
+    fresh.checked_at = Some(ts);
+    fresh.status = Some(200);
+    fresh.error = None;
+    fresh.retry_after_until = None;
+    let _ = atomic_write_json(path, &fresh);
+}
+
+/// Records a failed attempt while keeping the last good windows.
+pub fn write_failure(path: &Path, status: u16, error: &str, retry_after_until: Option<i64>) {
+    let mut cache = read_cache(path).unwrap_or_default();
+    cache.checked_at = Some(now_sec());
+    cache.status = Some(status);
+    cache.error = Some(error.to_string());
+    cache.retry_after_until = retry_after_until;
+    let _ = atomic_write_json(path, &cache);
+}
+
+pub fn in_backoff(path: &Path, now: i64) -> bool {
+    read_cache(path)
+        .and_then(|c| c.retry_after_until)
+        .is_some_and(|until| now < until)
+}
+
+/// Converts a reported window into the analyzer's RawWindow.
+///
+/// * reset time in the past → the window has rolled over: 0% and idle.
+/// * 0% used and the reset is a full window away → the window has not started yet
+///   (Codex/Antigravity report a rolling "would reset at" even when idle).
+pub fn to_raw_window(w: Option<&LiveWindow>, duration_sec: i64, now: i64) -> RawWindow {
+    let Some(w) = w else {
+        return RawWindow::simple(None, None, duration_sec, "unknown");
+    };
+    let expired = w.resets_at.is_some_and(|r| r <= now);
+    let not_started =
+        w.used_pct <= 0.0 && w.resets_at.is_some_and(|r| r - now >= duration_sec - 120);
+    if expired || not_started {
+        return RawWindow {
+            used_pct: Some(0.0),
+            resets_at: None,
+            last_resets_at: w.resets_at.filter(|_| expired),
+            duration_sec,
+            state: "idle_reset".to_string(),
+            tokens_used: None,
+            msgs_used: None,
+            is_learned: None,
+        };
+    }
+    RawWindow {
+        used_pct: Some(w.used_pct.clamp(0.0, 100.0)),
+        resets_at: w.resets_at,
+        last_resets_at: w.resets_at,
+        duration_sec,
+        state: "active".to_string(),
+        tokens_used: None,
+        msgs_used: None,
+        is_learned: None,
+    }
+}
+
+/// A reading is considered stale (shown as "son bilinen değer") after this long.
+pub const STALE_AFTER_SEC: i64 = 15 * 60;
+
+/// One reading picked by a collector, ready to become a RawProvider.
+pub struct Reading<'a> {
+    pub source_label: &'a str,
+    pub updated_at: Option<i64>,
+    pub five_hour: Option<&'a LiveWindow>,
+    pub seven_day: Option<&'a LiveWindow>,
+}
+
+pub fn build_provider(
+    id: &str,
+    name: &str,
+    reading: Option<Reading>,
+    error: Option<String>,
+    model: Option<String>,
+    mut meta: Map<String, Value>,
+    now: i64,
+) -> RawProvider {
+    if let Some(err) = &error {
+        meta.insert("syncHint".to_string(), json!(err));
+    }
+    let Some(r) = reading.filter(|r| r.updated_at.is_some()) else {
+        return RawProvider {
+            id: id.to_string(),
+            name: name.to_string(),
+            source_type: "awaiting".to_string(),
+            source_label: "VERİ YOK".to_string(),
+            updated_at: None,
+            stale_sec: None,
+            is_stale: true,
+            model,
+            five_hour: RawWindow::simple(None, None, FIVE_HOUR_SEC, "awaiting_data"),
+            seven_day: RawWindow::simple(None, None, SEVEN_DAY_SEC, "awaiting_data"),
+            meta,
+        };
+    };
+    let stale_sec = r.updated_at.map(|u| (now - u).max(0));
+    let is_stale = stale_sec.is_none_or(|s| s > STALE_AFTER_SEC);
+    RawProvider {
+        id: id.to_string(),
+        name: name.to_string(),
+        source_type: "live".to_string(),
+        source_label: if is_stale {
+            "SON DEĞER"
+        } else {
+            r.source_label
+        }
+        .to_string(),
+        updated_at: r.updated_at,
+        stale_sec,
+        is_stale,
+        model,
+        five_hour: to_raw_window(r.five_hour, FIVE_HOUR_SEC, now),
+        seven_day: to_raw_window(r.seven_day, SEVEN_DAY_SEC, now),
+        meta,
+    }
+}
+
+/// The last failure of a cache, if the latest attempt failed.
+pub fn last_error(cache: Option<&LiveCache>) -> Option<String> {
+    cache.and_then(|c| c.error.clone())
+}
+
+#[cfg(windows)]
+fn hide_console(cmd: &mut Command) {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    cmd.creation_flags(CREATE_NO_WINDOW);
+}
+
+#[cfg(not(windows))]
+fn hide_console(_cmd: &mut Command) {}
+
+/// Runs a short helper command without flashing a console window. Returns stdout on
+/// exit code 0, None on failure or timeout (the child is killed on timeout).
+pub fn run_hidden(program: &Path, args: &[&str], timeout: Duration) -> Option<String> {
+    let mut cmd = Command::new(program);
+    cmd.args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    hide_console(&mut cmd);
+    let mut child = cmd.spawn().ok()?;
+    let started = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                let out = child.wait_with_output().ok()?;
+                return status
+                    .success()
+                    .then(|| String::from_utf8_lossy(&out.stdout).to_string());
+            }
+            Ok(None) if started.elapsed() < timeout => {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expired_window_rolls_over_to_idle() {
+        let w = LiveWindow {
+            used_pct: 40.0,
+            resets_at: Some(1_000),
+        };
+        let raw = to_raw_window(Some(&w), 18_000, 2_000);
+        assert_eq!(raw.state, "idle_reset");
+        assert_eq!(raw.used_pct, Some(0.0));
+    }
+
+    #[test]
+    fn untouched_rolling_window_is_idle() {
+        let now = 100_000;
+        let w = LiveWindow {
+            used_pct: 0.0,
+            resets_at: Some(now + 17_950),
+        };
+        assert_eq!(to_raw_window(Some(&w), 18_000, now).state, "idle_reset");
+    }
+
+    #[test]
+    fn running_window_is_active() {
+        let now = 100_000;
+        let w = LiveWindow {
+            used_pct: 53.0,
+            resets_at: Some(now + 3_600),
+        };
+        let raw = to_raw_window(Some(&w), 18_000, now);
+        assert_eq!(raw.state, "active");
+        assert_eq!(raw.used_pct, Some(53.0));
+        assert_eq!(raw.resets_at, Some(now + 3_600));
+    }
+}

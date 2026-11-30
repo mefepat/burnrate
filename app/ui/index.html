@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="tr" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Burnrate</title>
+    <link rel="icon" href="brand/patch-flower.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+    <script>
+      // Resolve the theme before first paint so the window never flashes the wrong one.
+      // app.js keeps this cache in sync with the saved setting.
+      (function () {
+        var t = "system";
+        try { t = localStorage.getItem("tt-theme") || "system"; } catch (e) {}
+        var dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="top-nav">
+        <div class="brand">
+          <span class="flower" role="img" aria-label="Patch"></span>
+          <h1 class="wordmark">Burnrate</h1>
+        </div>
+
+        <nav class="nav-actions" aria-label="Kontroller">
+          <span id="connection-pill" class="conn" role="status" aria-live="polite">
+            <span class="conn-dot" aria-hidden="true"></span>
+            <span id="connection-text">Bağlanıyor</span>
+            <span id="last-sync" class="conn-time" title="Son yenileme">--:--</span>
+          </span>
+          <button id="btn-refresh" class="btn-text" type="button">Yenile</button>
+          <button id="btn-compact" class="btn-text" type="button">Mini bar</button>
+          <button id="btn-settings" class="btn" type="button" aria-expanded="false" aria-controls="settings-drawer">Ayarlar</button>
+        </nav>
+      </header>
+
+      <section id="mini-bar" class="mini-bar" hidden data-state="out" aria-label="Mini kota şeridi" title="Çift tıkla: paneli aç">
+        <div id="mini-bar-items" class="mini-bar-items"></div>
+        <div class="mini-bar-actions">
+          <button id="btn-expand" class="mini-icon-btn" type="button" aria-label="Paneli aç" title="Paneli aç">
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7.5 8.5"/></svg>
+          </button>
+          <button id="btn-close-mini" class="mini-icon-btn" type="button" aria-label="Mini barı gizle" title="Gizle">
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <main class="main-flow" id="full-workspace">
+        <section id="action-banner" class="verdict tone-ok" aria-live="polite">
+          <p id="action-badge" class="sc-label">Dengede</p>
+          <h2 id="action-headline" class="verdict-title">Kotalar okunuyor…</h2>
+          <p id="action-detail" class="verdict-sub">Bilgisayarındaki yapay zekâ araçları taranıyor.</p>
+        </section>
+
+        <section class="tools" aria-label="Araç kotaları">
+          <div class="tools-head" aria-hidden="true">
+            <span>Araç</span>
+            <span>5 saatlik</span>
+            <span>Haftalık</span>
+            <span>Durum</span>
+          </div>
+          <div id="providers-grid" class="tools-body">
+            <div class="row-skeleton" aria-hidden="true"></div>
+            <div class="row-skeleton" aria-hidden="true"></div>
+          </div>
+          <p id="other-tools" class="other-tools" hidden></p>
+        </section>
+
+        <section id="insights-strip" class="insights" aria-label="Çalışma ritmi ve abonelik verimi">
+          <div class="insight">
+            <h3 class="insight-title">En yoğun saatlerin</h3>
+            <p id="peak-window-label" class="insight-sub">Son 7 gün</p>
+            <div id="rhythm-bars" class="rhythm" aria-hidden="true"></div>
+            <div class="rhythm-axis" aria-hidden="true">
+              <span>00</span><span>06</span><span>12</span><span>18</span><span>23</span>
+            </div>
+          </div>
+
+          <div class="insight">
+            <h3 class="insight-title">Haftalık verim</h3>
+            <div id="eff-pct" class="eff-metric">—</div>
+            <p id="eff-summary" class="insight-sub"></p>
+            <p id="threshold-summary" class="insight-foot"></p>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-foot">
+        <span>Burnrate <span id="app-version"></span></span>
+        <span class="foot-sep" aria-hidden="true">·</span>
+        <button class="link" type="button" data-href="https://patchtr.com">Patch tarafından yapıldı</button>
+      </footer>
+    </div>
+
+    <aside id="settings-drawer" class="drawer" hidden aria-label="Ayarlar">
+      <div class="drawer-backdrop" id="drawer-backdrop"></div>
+      <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+        <div class="drawer-header">
+          <h2 id="drawer-title">Ayarlar</h2>
+          <p id="settings-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+          <button id="btn-close-drawer" class="btn-text" type="button">Kapat</button>
+        </div>
+
+        <form id="settings-form" class="drawer-form">
+          <fieldset class="set-section">
+            <legend class="sc-label">Araçlar</legend>
+            <p class="set-help">Bilgisayarında bulunan yapay zekâ araçları. Kotası okunabilenleri açıp kapatabilirsin. Değişiklikler hemen kaydedilir.</p>
+            <ul id="tools-list" class="tools-list"></ul>
+          </fieldset>
+
+          <fieldset class="set-section">
+            <legend class="sc-label">Uyarılar</legend>
+            <div class="field">
+              <label for="set-burnAlertMinutes">5 saatlik pencere bitmeden uyar</label>
+              <div class="input-unit"><input id="set-burnAlertMinutes" name="burnAlertMinutes" type="number" min="10" max="240" step="5" required /><span>dk kala</span></div>
+              <small>Sıfırlanmaya bu kadar kala hâlâ boşta hak varsa haber verir.</small>
+            </div>
+            <div class="field">
+              <label for="set-burnCriticalMinutes">Kritik uyarı</label>
+              <div class="input-unit"><input id="set-burnCriticalMinutes" name="burnCriticalMinutes" type="number" min="5" max="120" step="5" required /><span>dk kala</span></div>
+            </div>
+            <div class="field">
+              <label for="set-burnUnderuseMaxPct">Az kullanılmış sayılır</label>
+              <div class="input-unit"><input id="set-burnUnderuseMaxPct" name="burnUnderuseMaxPct" type="number" min="10" max="95" step="5" required /><span>% altı</span></div>
+            </div>
+            <div class="field">
+              <label for="set-weeklyAlertHours">Haftalık kota bitmeden uyar</label>
+              <div class="input-unit"><input id="set-weeklyAlertHours" name="weeklyAlertHours" type="number" min="4" max="72" step="2" required /><span>saat kala</span></div>
+            </div>
+          </fieldset>
+
+          <fieldset class="set-section">
+            <legend class="sc-label">Bildirimler</legend>
+            <label class="switch-row">
+              <span>Windows bildirimi gönder</span>
+              <input id="set-toastEnabled" name="toastEnabled" type="checkbox" class="switch" />
+            </label>
+            <div class="field">
+              <label for="set-toastCooldownMinutes">Aynı uyarıyı tekrarlama aralığı</label>
+              <div class="input-unit"><input id="set-toastCooldownMinutes" name="toastCooldownMinutes" type="number" min="5" max="240" step="5" required /><span>dk</span></div>
+            </div>
+            <button id="btn-test-toast" class="btn-text btn-inline" type="button">Deneme bildirimi gönder</button>
+          </fieldset>
+
+          <fieldset class="set-section">
+            <legend class="sc-label">Abonelikler</legend>
+            <p class="set-help">Haftalık verimi hesaplamak için aylık tutarlar. Kullanmadığın aracı 0 bırak.</p>
+            <div class="field-row">
+              <div class="field">
+                <label for="set-monthlyCostTryClaude">Claude</label>
+                <div class="input-unit"><input id="set-monthlyCostTryClaude" name="monthlyCostTryClaude" type="number" min="0" max="50000" step="50" required /><span>₺/ay</span></div>
+              </div>
+              <div class="field">
+                <label for="set-monthlyCostTryCodex">Codex</label>
+                <div class="input-unit"><input id="set-monthlyCostTryCodex" name="monthlyCostTryCodex" type="number" min="0" max="50000" step="50" required /><span>₺/ay</span></div>
+              </div>
+              <div class="field">
+                <label for="set-monthlyCostTryAntigravity">Antigravity</label>
+                <div class="input-unit"><input id="set-monthlyCostTryAntigravity" name="monthlyCostTryAntigravity" type="number" min="0" max="50000" step="50" required /><span>₺/ay</span></div>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="set-section">
+            <legend class="sc-label">Görünüm</legend>
+            <div class="field">
+              <span class="field-label" id="lbl-theme">Tema</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="lbl-theme">
+                <label><input type="radio" name="theme" value="system" /><span>Sistem</span></label>
+                <label><input type="radio" name="theme" value="light" /><span>Açık</span></label>
+                <label><input type="radio" name="theme" value="dark" /><span>Koyu</span></label>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label" id="lbl-numcolor">Yüzde renkleri</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="lbl-numcolor" aria-describedby="numcolor-help">
+                <label><input type="radio" name="numberColorMode" value="threshold" /><span>Kullanıma göre</span></label>
+                <label><input type="radio" name="numberColorMode" value="status" /><span>Duruma göre</span></label>
+                <label><input type="radio" name="numberColorMode" value="off" /><span>Kapalı</span></label>
+              </div>
+              <small id="numcolor-help"></small>
+            </div>
+
+            <div class="field-row field-row-2" id="numcolor-thresholds">
+              <div class="field">
+                <label for="set-numberWarnPct">Turuncu</label>
+                <div class="input-unit"><input id="set-numberWarnPct" name="numberWarnPct" type="number" min="5" max="95" step="5" required /><span>% ve üstü</span></div>
+              </div>
+              <div class="field">
+                <label for="set-numberDangerPct">Kırmızı</label>
+                <div class="input-unit"><input id="set-numberDangerPct" name="numberDangerPct" type="number" min="10" max="100" step="5" required /><span>% ve üstü</span></div>
+              </div>
+            </div>
+
+            <div class="tone-preview" id="tone-preview" aria-hidden="true"></div>
+          </fieldset>
+
+          <fieldset class="set-section">
+            <legend class="sc-label">Sistem</legend>
+            <label class="switch-row">
+              <span>Windows açılınca başlat</span>
+              <input id="set-autostart" type="checkbox" class="switch" />
+            </label>
+          </fieldset>
+
+          <fieldset class="set-section about">
+            <legend class="sc-label">Hakkında</legend>
+            <p class="set-help">
+              Burnrate açık kaynaktır. Kodu kullanabilir ve değiştirebilirsin; dağıtırken lisans ve
+              Patch atfını korumalısın. Yeni sürümler burnrate.patchtr.com adresinde.
+            </p>
+            <p class="set-help">Kotalar araçların kendi servislerinden, araçların bilgisayarında kayıtlı oturumuyla okunur. Uygulama başka hiçbir yere veri göndermez.</p>
+            <div class="about-links">
+              <button class="link" type="button" data-href="https://burnrate.patchtr.com">burnrate.patchtr.com</button>
+              <button class="link" type="button" data-href="https://github.com/mefepat/burnrate">GitHub</button>
+              <button class="link" type="button" data-href="https://patchtr.com">patchtr.com</button>
+            </div>
+          </fieldset>
+        </form>
+      </div>
+    </aside>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

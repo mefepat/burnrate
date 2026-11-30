@@ -1,0 +1,817 @@
+import {
+  installSpringTokens,
+  animateNumber,
+  setStaticText,
+  withViewTransition,
+  prefersReducedMotion,
+  durations
+} from "./js/motion.js";
+import { readPrefs, windowTone, providerTone, shownUsage, toneFromUsage } from "./js/tone.js";
+import { reconcileKeyed, setTone } from "./js/dom.js";
+
+installSpringTokens();
+
+const T = window.__TAURI__;
+const invoke = (cmd, args) => T.core.invoke(cmd, args);
+const currentWin = T.window.getCurrentWindow();
+const LABEL = currentWin.label;
+
+const state = {
+  snapshot: null,
+  theme: "system",
+  compact: LABEL === "minibar" || new URLSearchParams(location.search).get("compact") === "1"
+};
+
+const els = {
+  connPill: document.getElementById("connection-pill"),
+  connText: document.getElementById("connection-text"),
+  lastSync: document.getElementById("last-sync"),
+  btnCompact: document.getElementById("btn-compact"),
+  btnExpand: document.getElementById("btn-expand"),
+  btnCloseMini: document.getElementById("btn-close-mini"),
+  miniBar: document.getElementById("mini-bar"),
+  miniBarItems: document.getElementById("mini-bar-items"),
+  btnRefresh: document.getElementById("btn-refresh"),
+  btnSettings: document.getElementById("btn-settings"),
+  btnCloseDrawer: document.getElementById("btn-close-drawer"),
+  drawer: document.getElementById("settings-drawer"),
+  drawerBackdrop: document.getElementById("drawer-backdrop"),
+  settingsForm: document.getElementById("settings-form"),
+  settingsFeedback: document.getElementById("settings-feedback"),
+  btnTestToast: document.getElementById("btn-test-toast"),
+  actionBanner: document.getElementById("action-banner"),
+  actionHeadline: document.getElementById("action-headline"),
+  actionDetail: document.getElementById("action-detail"),
+  actionBadge: document.getElementById("action-badge"),
+  providersGrid: document.getElementById("providers-grid"),
+  peakWindowLabel: document.getElementById("peak-window-label"),
+  rhythmBars: document.getElementById("rhythm-bars"),
+  effPct: document.getElementById("eff-pct"),
+  effSummary: document.getElementById("eff-summary"),
+  thresholdSummary: document.getElementById("threshold-summary"),
+  otherTools: document.getElementById("other-tools"),
+  toolsList: document.getElementById("tools-list"),
+  autostart: document.getElementById("set-autostart"),
+  appVersion: document.getElementById("app-version"),
+  numColorHelp: document.getElementById("numcolor-help"),
+  numColorThresholds: document.getElementById("numcolor-thresholds"),
+  warnInput: document.getElementById("set-numberWarnPct"),
+  dangerInput: document.getElementById("set-numberDangerPct"),
+  tonePreview: document.getElementById("tone-preview")
+};
+els.drawerPanel = els.drawer.querySelector(".drawer-panel");
+
+const PROVIDER_LOGO = {
+  // Claude spark mark, drawn in currentColor to stay monochrome
+  claude: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.6863.0607 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.2549h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.6861 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.6861-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.7589 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.6071 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/>
+  </svg>`,
+  // Official OpenAI / Codex knot mark
+  codex: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.51 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.2 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.08zM13.26 22.43a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.8.8 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.05v5.58a4.5 4.5 0 0 1-4.49 4.5zm-9.66-4.13a4.47 4.47 0 0 1-.53-3.01l.14.08 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06l-4.84 2.79a4.5 4.5 0 0 1-6.14-1.64zM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.9zm16.6 3.86-5.84-3.38 2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.67a.79.79 0 0 0-.4-.68zm2.01-3.02-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66zM8.31 12.86l-2.02-1.16a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08-4.78 2.76a.8.8 0 0 0-.39.68zm1.1-2.37 2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5z"/>
+  </svg>`,
+  // Gemini 4-point star
+  antigravity: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12 2C12 7.52 16.48 12 22 12C16.48 12 12 16.48 12 22C12 16.48 7.52 12 2 12C7.52 12 12 7.52 12 2Z"/>
+  </svg>`
+};
+
+function providerLogo(id) {
+  if (PROVIDER_LOGO[id]) return PROVIDER_LOGO[id];
+  if (String(id).startsWith("antigravity")) return PROVIDER_LOGO.antigravity;
+  return "";
+}
+
+function pad2(n) {
+  return String(n).padStart(2, "0");
+}
+
+function formatTokens(n) {
+  if (!n || n <= 0) return null;
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M tok`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(0)}K tok`;
+  return `${n} tok`;
+}
+
+function formatCountdown(resetsAtSec, nowSec) {
+  if (!resetsAtSec) return "—";
+  const diff = Math.max(0, resetsAtSec - nowSec);
+  if (diff === 0) return "Sıfırlandı";
+  const days = Math.floor(diff / 86400);
+  const hours = Math.floor((diff % 86400) / 3600);
+  const mins = Math.floor((diff % 3600) / 60);
+  const secs = diff % 60;
+  if (days > 0) return `${days}g ${hours}sa ${pad2(mins)}dk`;
+  return `${pad2(hours)}:${pad2(mins)}:${pad2(secs)}`;
+}
+
+// Compact form for the mini bar: "2:32" (h:mm) so four tools fit on one strip.
+function formatCountdownShort(resetsAtSec, nowSec) {
+  if (!resetsAtSec) return "—";
+  const diff = Math.max(0, resetsAtSec - nowSec);
+  if (diff === 0) return "0:00";
+  const hours = Math.floor(diff / 3600);
+  const mins = Math.floor((diff % 3600) / 60);
+  return `${hours}:${pad2(mins)}`;
+}
+
+function formatResetClock(resetsAtSec) {
+  if (!resetsAtSec) return "";
+  const d = new Date(resetsAtSec * 1000);
+  const now = new Date();
+  const sameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  return sameDay ? time : `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)} ${time}`;
+}
+
+function formatStale(staleSec) {
+  if (staleSec == null) return "kayıt yok";
+  if (staleSec < 60) return `${staleSec}sn önce`;
+  const mins = Math.floor(staleSec / 60);
+  if (mins < 60) return `${mins}dk önce`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}sa önce`;
+  return `${Math.floor(hours / 24)}g önce`;
+}
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+const fmtPct = (n) => `${n}%`;
+const clampPct = (v) => Math.min(100, Math.max(0, v));
+
+// ---------------------------------------------------------------------------
+// Theme: chosen in Settings only. Cached in localStorage so the inline script in
+// index.html can paint the right theme before this module loads.
+
+const THEMES = ["system", "light", "dark"];
+const THEME_KEY = "tt-theme";
+const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+const resolveTheme = (t) => (t === "dark" || (t === "system" && darkQuery.matches) ? "dark" : "light");
+
+function applyTheme(theme, { animate = false } = {}) {
+  state.theme = THEMES.includes(theme) ? theme : "system";
+  try {
+    localStorage.setItem(THEME_KEY, state.theme);
+  } catch {
+    // storage unavailable: the inline script falls back to the system theme
+  }
+  document.querySelectorAll('input[name="theme"]').forEach((r) => {
+    r.checked = r.value === state.theme;
+  });
+  const next = resolveTheme(state.theme);
+  if (document.documentElement.getAttribute("data-theme") === next) return;
+  const swap = () => document.documentElement.setAttribute("data-theme", next);
+  if (animate) withViewTransition(swap);
+  else swap();
+}
+
+darkQuery.addEventListener("change", () => {
+  if (state.theme === "system") applyTheme("system", { animate: true });
+});
+
+// ---------------------------------------------------------------------------
+// Settings are applied locally first, then saved, so controls react instantly.
+
+function patchSettings(partial) {
+  if (!state.snapshot) return;
+  renderSnapshot({ ...state.snapshot, settings: { ...state.snapshot.settings, ...partial } });
+}
+
+async function saveSettingsPatch(partial) {
+  patchSettings(partial);
+  try {
+    const snap = await invoke("update_settings", { payload: partial });
+    if (snap) renderSnapshot(snap);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function applyCompact(isCompact) {
+  state.compact = Boolean(isCompact);
+  document.documentElement.classList.toggle("is-compact", state.compact);
+  document.body.classList.toggle("is-compact", state.compact);
+  els.miniBar.hidden = !state.compact;
+}
+
+// ---------------------------------------------------------------------------
+// Quota meters (one per window, two per tool row)
+
+function createMeter(short) {
+  const el = document.createElement("div");
+  el.className = "col-meter";
+  el.innerHTML = `
+    <span class="meter-label"></span>
+    <div class="meter-top">
+      <span class="meter-value tone-neutral">—</span>
+      <span class="meter-countdown"></span>
+    </div>
+    <div class="bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+      <div class="bar-fill" style="transform: scaleX(0)"></div>
+    </div>
+    <div class="meter-foot" hidden></div>`;
+  el.querySelector(".meter-label").textContent = short;
+  return el;
+}
+
+function updateMeter(el, win = {}, { label, nowSec, prefs, isNew }) {
+  const valueEl = el.querySelector(".meter-value");
+  const usage = shownUsage(win);
+  const tone = windowTone(win, prefs);
+  setTone(valueEl, tone);
+  if (usage != null) animateNumber(valueEl, Math.round(usage), fmtPct, { from: isNew ? 0 : undefined });
+  else setStaticText(valueEl, "—");
+
+  const cd = el.querySelector(".meter-countdown");
+  if (win.resetsAt) {
+    let span = cd.querySelector(".countdown");
+    if (!span) {
+      cd.textContent = "";
+      span = document.createElement("span");
+      span.className = "countdown";
+      cd.append(span);
+    }
+    span.dataset.resetsAt = win.resetsAt;
+    span.textContent = formatCountdown(win.resetsAt, nowSec);
+  } else {
+    cd.textContent = win.state === "idle_reset" ? "Hazır" : "—";
+  }
+
+  const fill = clampPct(win.usedPct ?? win.elapsedPct ?? 0);
+  const track = el.querySelector(".bar-track");
+  const bar = el.querySelector(".bar-fill");
+  // With colours off, bars keep the pace-status colour they always had.
+  bar.className = `bar-fill ${prefs.mode === "off" ? `sev-${win.severity || "muted"}` : `tone-${tone}`}`;
+  bar.style.transform = `scaleX(${fill / 100})`;
+  track.setAttribute("aria-label", label);
+  track.setAttribute("aria-valuenow", String(Math.round(fill)));
+
+  const foot = el.querySelector(".meter-foot");
+  foot.hidden = !win.resetsAt;
+  foot.textContent = win.resetsAt ? `Sıfırlama ${formatResetClock(win.resetsAt)}` : "";
+}
+
+function buildTelemetrySummary(p) {
+  const parts = [];
+  if (p.meta?.sessions5h != null) parts.push(`5s: ${p.meta.sessions5h} oturum`);
+  if (p.meta?.sessions7d != null) parts.push(`7g: ${p.meta.sessions7d} oturum`);
+  if (p.meta?.recentSessions5h != null) parts.push(`5s: ${p.meta.recentSessions5h} oturum`);
+  if (p.meta?.recentSessions7d != null) parts.push(`7g: ${p.meta.recentSessions7d} oturum`);
+  const tok = formatTokens(p.meta?.tokens7d || p.meta?.recentTokens || p.meta?.totalTokens);
+  if (tok) parts.push(tok);
+  return parts.join(" · ");
+}
+
+function pickRowSeverity(p) {
+  const order = ["critical_burn", "burn", "danger", "caution", "surplus", "ok", "info", "neutral", "muted"];
+  const s5 = p.fiveHour?.severity || "muted";
+  const s7 = p.sevenDay?.severity || "muted";
+  const win = order.indexOf(s5) <= order.indexOf(s7) ? p.fiveHour : p.sevenDay;
+  return { severity: win?.severity || "muted", label: win?.statusLabel || "—" };
+}
+
+const STATUS_LABEL = {
+  critical_burn: "Hemen harca",
+  burn: "Harca",
+  danger: "Limite yakın",
+  caution: "Hızlı tükeniyor",
+  surplus: "Bol alan"
+};
+
+function statusLabelFor(p, severity, isProtectedIdle) {
+  if (isProtectedIdle) return "Boşa yakma";
+  if (STATUS_LABEL[severity]) return STATUS_LABEL[severity];
+  return p.fiveHour?.state === "idle_reset" ? "Hazır" : "Dengede";
+}
+
+// ---------------------------------------------------------------------------
+// Tool rows
+
+function createRow(p) {
+  const el = document.createElement("article");
+  el.className = "provider-row";
+  el.innerHTML = `
+    <div class="col-id">
+      <div class="tool-logo" aria-hidden="true"></div>
+      <div class="id-copy">
+        <h3 class="provider-name"></h3>
+        <div class="provider-meta"></div>
+      </div>
+    </div>`;
+  el.querySelector(".tool-logo").innerHTML = providerLogo(p.id) || "•";
+  const status = document.createElement("div");
+  status.className = "col-status";
+  status.innerHTML = `<span class="state"></span>`;
+  el.append(createMeter("5 saatlik"), createMeter("Haftalık"), status);
+  return el;
+}
+
+function updateRow(el, p, { isNew }, ctx) {
+  el.querySelector(".provider-name").textContent = p.name;
+  el.querySelector(".provider-meta").textContent = [
+    p.updatedAt ? formatStale(p.staleSec) : "Veri bekleniyor",
+    p.model && !p.name.includes(p.model) ? p.model : null,
+    p.meta?.syncHint || null
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const [m5, m7] = el.querySelectorAll(".col-meter");
+  updateMeter(m5, p.fiveHour, { label: `${p.name} 5 saatlik kota`, isNew, ...ctx });
+  updateMeter(m7, p.sevenDay, { label: `${p.name} haftalık kota`, isNew, ...ctx });
+
+  const badge = pickRowSeverity(p);
+  const stateEl = el.querySelector(".state");
+  stateEl.className = `state sev-${badge.severity}`;
+  stateEl.textContent = statusLabelFor(p, badge.severity, ctx.protectedIdleIds.includes(p.id));
+}
+
+// ---------------------------------------------------------------------------
+// Mini bar
+
+function createChip(p) {
+  const el = document.createElement("span");
+  el.className = "mini-chip tone-neutral";
+  el.innerHTML = `
+    <span class="mini-logo" aria-hidden="true"></span>
+    <span class="mini-chip-name" hidden></span>
+    <span class="mini-chip-val">
+      <span class="mini-pct"></span><span class="mini-sep" aria-hidden="true">·</span><span class="countdown" data-short="1"></span><span class="mini-text"></span>
+    </span>`;
+  el.querySelector(".mini-logo").innerHTML = providerLogo(p.id);
+  return el;
+}
+
+function updateChip(el, p, { isNew }, { nowSec, prefs }) {
+  el.title = p.name;
+  const name = p.id.startsWith("antigravity-") && p.model ? p.model.charAt(0) : "";
+  const nameEl = el.querySelector(".mini-chip-name");
+  nameEl.hidden = !name;
+  nameEl.textContent = name;
+  setTone(el, providerTone(p, prefs));
+
+  const w5 = p.fiveHour || {};
+  const pctEl = el.querySelector(".mini-pct");
+  const sepEl = el.querySelector(".mini-sep");
+  const cdEl = el.querySelector(".countdown");
+  const textEl = el.querySelector(".mini-text");
+
+  const showCountdown = w5.state !== "idle_reset" && Boolean(w5.resetsAt);
+  const showPct = showCountdown && w5.usedPct != null;
+  pctEl.hidden = !showPct;
+  sepEl.hidden = !showPct;
+  cdEl.hidden = !showCountdown;
+  textEl.hidden = showCountdown;
+
+  if (showPct) animateNumber(pctEl, Math.round(w5.usedPct), fmtPct, { from: isNew ? 0 : undefined });
+  else setStaticText(pctEl, "");
+  if (showCountdown) {
+    cdEl.dataset.resetsAt = w5.resetsAt;
+    cdEl.textContent = formatCountdownShort(w5.resetsAt, nowSec);
+  } else {
+    delete cdEl.dataset.resetsAt;
+    textEl.textContent = w5.state === "idle_reset" ? "Hazır" : "—";
+  }
+}
+
+// The mini bar window is exactly as wide as its content. A ResizeObserver catches
+// every change (tools added, digits growing) and the backend resizes the window,
+// keeping its right edge fixed.
+let lastMiniWidth = 0;
+let miniResizeFrame = 0;
+function syncMiniWidth() {
+  miniResizeFrame = 0;
+  if (!state.compact || LABEL !== "minibar") return;
+  const width = Math.ceil(els.miniBar.offsetWidth); // layout width, ignores transforms
+  if (!width || width === lastMiniWidth) return;
+  lastMiniWidth = width;
+  invoke("resize_minibar", { width }).catch(() => {});
+}
+new ResizeObserver(() => {
+  if (!miniResizeFrame) miniResizeFrame = requestAnimationFrame(syncMiniWidth);
+}).observe(els.miniBar);
+
+// Enter/exit: the OS window shows and hides instantly, so the content scales and
+// fades in once it is on screen, and fades out before the window is hidden.
+const MINI_EXIT_MS = 160;
+function setMiniPose(pose) {
+  els.miniBar.dataset.state = pose;
+}
+function enterMini() {
+  setMiniPose("out");
+  void els.miniBar.offsetWidth;
+  requestAnimationFrame(() => setMiniPose("in"));
+}
+function exitMiniThen(action) {
+  setMiniPose("out");
+  setTimeout(action, prefersReducedMotion() ? 0 : MINI_EXIT_MS);
+}
+
+// ---------------------------------------------------------------------------
+
+function renderInsights(insights) {
+  if (!insights) return;
+  const { hourlyBuckets = [], peakWindow, efficiency } = insights;
+
+  const maxVal = Math.max(1, ...hourlyBuckets);
+  const inPeak = (h) => {
+    if (peakWindow?.startHour == null) return false;
+    for (let o = 0; o < 5; o++) {
+      if ((peakWindow.startHour + o) % 24 === h) return true;
+    }
+    return false;
+  };
+
+  els.rhythmBars.innerHTML = hourlyBuckets
+    .map((val, h) => {
+      const pct = val > 0 ? Math.max(16, Math.round((val / maxVal) * 100)) : 8;
+      return `<div class="rhythm-bar ${inPeak(h) ? "in-peak" : ""}" style="height:${pct}%" title="${pad2(h)}:00 · ${val} kayıt"></div>`;
+    })
+    .join("");
+
+  if (peakWindow?.startHour != null) {
+    els.peakWindowLabel.textContent = `En verimli 5s blok: ${pad2(peakWindow.startHour)}:00–${pad2(peakWindow.endHour)}:00 (%${peakWindow.sharePct} yoğunluk)`;
+  } else {
+    els.peakWindowLabel.textContent = "Yeterli 7 günlük kayıt yok";
+  }
+
+  if (efficiency?.efficiencyPct != null) {
+    animateNumber(els.effPct, Math.round(efficiency.efficiencyPct), (n) => `%${n}`);
+    els.effSummary.textContent = `Haftalık ~₺${efficiency.weeklyTotalTry} abonelik bütçesinin ~₺${efficiency.weeklyUtilizedTry} kısmı değerlendirildi (~₺${efficiency.weeklyUnusedTry} boşta).`;
+  } else {
+    setStaticText(els.effPct, "—");
+    els.effSummary.textContent = "Ayarlardan aylık abonelik tutarlarını girersen burada görünür.";
+  }
+}
+
+function renderSnapshot(snapshot) {
+  const isFirst = !state.snapshot;
+  state.snapshot = snapshot;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const cfg = snapshot.settings || {};
+  const prefs = readPrefs(cfg);
+
+  applyTheme(cfg.theme || "system", { animate: !isFirst });
+  applyCompact(state.compact);
+
+  const d = new Date(snapshot.generatedAt * 1000);
+  els.lastSync.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  els.thresholdSummary.textContent = `Uyarı: pencere bitmeden ${cfg.burnAlertMinutes ?? 75} dk önce, kullanım %${cfg.burnUnderuseMaxPct ?? 60} altındaysa · Bildirim ${cfg.toastEnabled ? "açık" : "kapalı"}`;
+
+  const rec = snapshot.recommendation;
+  els.actionBanner.className = `verdict tone-${rec.tone || "ok"}`;
+  els.actionBadge.textContent =
+    rec.alertCount > 0 ? `${rec.alertCount} uyarı` : rec.tone === "ok" ? "Dengede" : "Öneri";
+
+  reconcileKeyed(els.miniBarItems, snapshot.providers, {
+    key: (p) => p.id,
+    create: createChip,
+    update: (el, p, info) => updateChip(el, p, info, { nowSec, prefs })
+  });
+  // Size the window now rather than on the next frame: a hidden window gets no frames,
+  // and it should already have the right width when it is shown.
+  syncMiniWidth();
+  renderTools(snapshot.tools || [], cfg.disabledTools || []);
+  syncAppearanceControls(cfg, prefs);
+
+  if (!snapshot.providers.length) {
+    els.actionHeadline.textContent = "Takip edilecek araç bulunamadı.";
+    els.actionDetail.textContent =
+      "Claude Code, Codex veya Antigravity kurulunca burada kendiliğinden görünür. Kapattığın araçları Ayarlar > Araçlar bölümünden yeniden açabilirsin.";
+    els.providersGrid.innerHTML = `<p class="empty-tools">Şu an kotası okunan bir araç yok.</p>`;
+    renderInsights(snapshot.insights);
+    populateSettingsForm(cfg);
+    return;
+  }
+  els.actionHeadline.textContent = rec.headline;
+  els.actionDetail.textContent = rec.action;
+
+  const rowCtx = { nowSec, prefs, protectedIdleIds: rec.protectedIdleIds || [] };
+  reconcileKeyed(els.providersGrid, snapshot.providers, {
+    key: (p) => p.id,
+    attr: "data-provider",
+    create: createRow,
+    update: (el, p, info) => updateRow(el, p, info, rowCtx)
+  });
+
+  renderInsights(snapshot.insights);
+  populateSettingsForm(cfg);
+}
+
+function renderTools(tools, disabled) {
+  const tracked = tools.filter((t) => t.tracked);
+  const others = tools.filter((t) => !t.tracked && t.installed);
+
+  els.otherTools.hidden = others.length === 0;
+  els.otherTools.textContent = others.length
+    ? `Bilgisayarında ayrıca bulundu: ${others.map((t) => t.name).join(", ")}. Bunların kotası henüz okunamıyor.`
+    : "";
+
+  // Don't rebuild while the user is clicking a switch inside the list.
+  if (els.toolsList.contains(document.activeElement)) return;
+  const row = (t) => {
+    const on = t.installed && !disabled.includes(t.id);
+    const note = t.tracked
+      ? t.installed
+        ? `Bulundu · ${t.foundAt || ""}`
+        : "Bu bilgisayarda bulunamadı"
+      : "Bulundu · kota takibi henüz yok";
+    const control = t.tracked
+      ? `<input type="checkbox" class="switch" data-tool="${escapeHtml(t.id)}" aria-label="${escapeHtml(t.name)} takibi" ${on ? "checked" : ""} ${t.installed ? "" : "disabled"} />`
+      : "";
+    return `
+      <li class="${t.installed ? "" : "is-missing"}">
+        <span class="tool-logo" aria-hidden="true">${providerLogo(t.id)}</span>
+        <span class="tl-copy">
+          <span class="tl-name">${escapeHtml(t.name)}</span>
+          <span class="tl-note">${escapeHtml(note)}</span>
+        </span>
+        ${control}
+      </li>`;
+  };
+  els.toolsList.innerHTML = [...tracked, ...others].map(row).join("");
+}
+
+function populateSettingsForm(settings) {
+  if (!settings) return;
+  for (const [key, val] of Object.entries(settings)) {
+    const input = document.getElementById(`set-${key}`);
+    if (!input) continue;
+    if (input.type === "checkbox") {
+      input.checked = Boolean(val);
+    } else if (document.activeElement !== input) {
+      input.value = val;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Settings > Görünüm > Yüzde renkleri
+
+const COLOR_HELP = {
+  threshold: "Kullanılan yüzde eşiği geçince renk değişir; altında yeşil kalır.",
+  status: "Satırdaki Durum ile aynı renk: kullanım hızına bakar, az kullanım yeşildir.",
+  off: "Yüzdeler renksiz gösterilir; çubuklar durum rengini korur."
+};
+
+function renderTonePreview(prefs) {
+  let samples;
+  if (prefs.mode === "status") {
+    samples = [["Bol alan", "ok"], ["Hızlı tükeniyor", "warn"], ["Limite yakın", "danger"]];
+  } else {
+    samples = [Math.max(0, prefs.warnPct - 30), prefs.warnPct, prefs.dangerPct].map((v) => [
+      `${v}%`,
+      prefs.mode === "off" ? "neutral" : toneFromUsage(v, prefs)
+    ]);
+  }
+  els.tonePreview.innerHTML = samples
+    .map(([text, tone]) => `<span class="tone-${tone}">${escapeHtml(text)}</span>`)
+    .join("");
+}
+
+function syncAppearanceControls(cfg, prefs) {
+  document.querySelectorAll('input[name="numberColorMode"]').forEach((r) => {
+    r.checked = r.value === prefs.mode;
+  });
+  els.numColorThresholds.hidden = prefs.mode !== "threshold";
+  els.numColorHelp.textContent = COLOR_HELP[prefs.mode];
+  renderTonePreview(prefs);
+}
+
+// Live preview while typing a threshold, before it is saved.
+[els.warnInput, els.dangerInput].forEach((input) =>
+  input.addEventListener("input", () => {
+    const prefs = readPrefs({
+      numberColorMode: "threshold",
+      numberWarnPct: Number(els.warnInput.value),
+      numberDangerPct: Number(els.dangerInput.value)
+    });
+    renderTonePreview(prefs);
+  })
+);
+
+function tickCountdowns() {
+  const nowSec = Math.floor(Date.now() / 1000);
+  document.querySelectorAll(".countdown[data-resets-at]").forEach((el) => {
+    const target = Number(el.getAttribute("data-resets-at"));
+    const text = el.dataset.short ? formatCountdownShort(target, nowSec) : formatCountdown(target, nowSec);
+    if (el.textContent !== text) el.textContent = text;
+  });
+}
+
+function setConnection(status, label) {
+  els.connPill.className = `conn-chip ${status}`;
+  els.connText.textContent = label;
+}
+
+async function initRealtime() {
+  applyCompact(state.compact);
+  if (LABEL === "minibar") {
+    T.event
+      .listen("minibar-visibility", ({ payload }) => (payload ? enterMini() : setMiniPose("out")))
+      .catch(() => {});
+    currentWin
+      .isVisible()
+      .then((visible) => visible && enterMini())
+      .catch(() => enterMini());
+  }
+  try {
+    await T.event.listen("snapshot", (ev) => {
+      setConnection("live", "Canlı");
+      if (ev.payload) renderSnapshot(ev.payload);
+    });
+    const initial = await invoke("get_snapshot");
+    if (initial) {
+      setConnection("live", "Canlı");
+      renderSnapshot(initial);
+    }
+  } catch {
+    setConnection("error", "Bağlantı hatası");
+  }
+}
+
+// Exact data on open: whenever a window gains focus, ask the backend for a forced
+// refresh (the backend rate-limits forced refreshes, so this is safe to call often).
+let lastFocusRefresh = 0;
+function refreshOnFocus() {
+  const now = Date.now();
+  if (now - lastFocusRefresh < 30_000) return;
+  lastFocusRefresh = now;
+  invoke("refresh")
+    .then((snap) => snap && renderSnapshot(snap))
+    .catch(() => {});
+}
+currentWin.onFocusChanged(({ payload: focused }) => {
+  if (focused) refreshOnFocus();
+}).catch(() => {});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refreshOnFocus();
+});
+
+// Controls
+els.btnCompact.addEventListener("click", () => {
+  invoke("show_minibar").catch(() => {});
+});
+els.btnExpand.addEventListener("click", () => {
+  invoke("show_main").catch(() => {});
+});
+els.btnCloseMini?.addEventListener("click", () => {
+  exitMiniThen(() => invoke("hide_minibar").catch(() => {}));
+});
+// Drag to move; double-click opens the panel. Dragging swallows dblclick on Windows,
+// so the second press of a double-click is detected on mousedown instead.
+els.miniBar.addEventListener("mousedown", (ev) => {
+  if (ev.button !== 0 || ev.target.closest("button")) return;
+  if (ev.detail === 2) {
+    invoke("show_main").catch(() => {});
+    return;
+  }
+  currentWin.startDragging().catch(() => {});
+});
+
+els.btnRefresh.addEventListener("click", async () => {
+  els.btnRefresh.disabled = true;
+  try {
+    const snap = await invoke("refresh");
+    if (snap) renderSnapshot(snap);
+  } finally {
+    els.btnRefresh.disabled = false;
+  }
+});
+
+document.querySelectorAll('input[name="theme"]').forEach((radio) => {
+  radio.addEventListener("change", () => {
+    if (!radio.checked) return;
+    applyTheme(radio.value, { animate: true });
+    saveSettingsPatch({ theme: radio.value });
+  });
+});
+
+els.toolsList.addEventListener("change", async (ev) => {
+  const input = ev.target.closest("input[data-tool]");
+  if (!input) return;
+  const current = state.snapshot?.settings?.disabledTools || [];
+  const id = input.dataset.tool;
+  const next = input.checked ? current.filter((x) => x !== id) : [...new Set([...current, id])];
+  input.disabled = true;
+  try {
+    const snap = await invoke("update_settings", { payload: { disabledTools: next } });
+    input.blur();
+    if (snap) renderSnapshot(snap);
+  } finally {
+    input.disabled = false;
+  }
+});
+
+els.autostart.addEventListener("change", async () => {
+  try {
+    els.autostart.checked = await invoke("set_autostart", { enabled: els.autostart.checked });
+  } catch {
+    els.autostart.checked = !els.autostart.checked;
+  }
+});
+
+document.addEventListener("click", (ev) => {
+  const link = ev.target.closest("[data-href]");
+  if (link) invoke("open_url", { url: link.dataset.href }).catch(() => {});
+});
+
+// Settings drawer: slides in on a spring, slides out a little faster (Apple dismisses
+// faster than it presents). Opening again mid-close simply reverses the transition.
+let drawerHideTimer = 0;
+function toggleDrawer(open) {
+  clearTimeout(drawerHideTimer);
+  els.btnSettings.setAttribute("aria-expanded", String(open));
+  if (open) {
+    els.drawer.hidden = false;
+    void els.drawer.offsetWidth;
+    els.drawer.dataset.open = "";
+    els.settingsFeedback.textContent = "";
+    invoke("get_autostart").then((on) => (els.autostart.checked = Boolean(on))).catch(() => {});
+    els.btnCloseDrawer.focus({ preventScroll: true });
+    return;
+  }
+  if (els.drawer.hidden) return;
+  delete els.drawer.dataset.open;
+  els.btnSettings.focus({ preventScroll: true });
+  const wait = prefersReducedMotion() ? 200 : Math.round((durations.smooth || 500) * 0.8);
+  drawerHideTimer = setTimeout(() => {
+    if (!("open" in els.drawer.dataset)) els.drawer.hidden = true;
+  }, wait);
+}
+
+els.btnSettings.addEventListener("click", () => toggleDrawer(true));
+els.btnCloseDrawer.addEventListener("click", () => toggleDrawer(false));
+els.drawerBackdrop.addEventListener("click", () => toggleDrawer(false));
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && "open" in els.drawer.dataset) toggleDrawer(false);
+});
+
+let saveTimer = null;
+els.settingsForm.addEventListener("submit", (ev) => ev.preventDefault());
+// Numbers, switches and the colour mode save themselves; tool, theme and autostart
+// controls have their own handlers.
+els.settingsForm.addEventListener("change", (ev) => {
+  const t = ev.target;
+  if (t.matches("[data-tool], [name=theme], #set-autostart")) return;
+  if (t.type === "number" && !t.checkValidity()) {
+    els.settingsFeedback.textContent = "Geçersiz değer";
+    return;
+  }
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveSettings, t.type === "radio" ? 0 : 250);
+});
+
+async function saveSettings() {
+  const fd = new FormData(els.settingsForm);
+  const payload = {
+    burnAlertMinutes: Number(fd.get("burnAlertMinutes")),
+    burnCriticalMinutes: Number(fd.get("burnCriticalMinutes")),
+    burnUnderuseMaxPct: Number(fd.get("burnUnderuseMaxPct")),
+    weeklyAlertHours: Number(fd.get("weeklyAlertHours")),
+    toastCooldownMinutes: Number(fd.get("toastCooldownMinutes")),
+    monthlyCostTryClaude: Number(fd.get("monthlyCostTryClaude")),
+    monthlyCostTryCodex: Number(fd.get("monthlyCostTryCodex")),
+    monthlyCostTryAntigravity: Number(fd.get("monthlyCostTryAntigravity")),
+    toastEnabled: document.getElementById("set-toastEnabled").checked,
+    numberColorMode: fd.get("numberColorMode") || "threshold",
+    numberWarnPct: Number(fd.get("numberWarnPct")),
+    numberDangerPct: Number(fd.get("numberDangerPct"))
+  };
+  if (payload.numberDangerPct <= payload.numberWarnPct) {
+    els.settingsFeedback.textContent = "Kırmızı eşik turuncudan büyük olmalı";
+    return;
+  }
+  const ok = await saveSettingsPatch(payload);
+  els.settingsFeedback.textContent = ok ? "Kaydedildi" : "Kaydedilemedi";
+}
+
+els.btnTestToast.addEventListener("click", async () => {
+  els.btnTestToast.disabled = true;
+  els.settingsFeedback.textContent = "Gönderiliyor…";
+  try {
+    const data = await invoke("test_toast");
+    els.settingsFeedback.textContent = data?.ok
+      ? "Windows bildirimi gönderildi."
+      : `Gönderilemedi (${data?.reason || "hata"}).`;
+  } catch (err) {
+    els.settingsFeedback.textContent = `Gönderilemedi (${err?.message || "hata"}).`;
+  } finally {
+    els.btnTestToast.disabled = false;
+  }
+});
+
+T.app?.getVersion?.().then((v) => (els.appVersion.textContent = v)).catch(() => {});
+initRealtime();
+setInterval(tickCountdowns, 1000);
