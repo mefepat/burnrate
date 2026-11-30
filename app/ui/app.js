@@ -465,8 +465,8 @@ function renderSnapshot(snapshot) {
   applyTheme(cfg.theme || "system", { animate: !isFirst });
   applyCompact(state.compact);
 
-  const d = new Date(snapshot.generatedAt * 1000);
-  els.lastSync.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  state.syncedAt = snapshot.generatedAt * 1000;
+  renderLastSync();
   els.thresholdSummary.textContent = `Uyarı: pencere bitmeden ${cfg.burnAlertMinutes ?? 75} dk önce, kullanım %${cfg.burnUnderuseMaxPct ?? 60} altındaysa · Bildirim ${cfg.toastEnabled ? "açık" : "kapalı"}`;
 
   const rec = snapshot.recommendation;
@@ -611,9 +611,20 @@ function tickCountdowns() {
 }
 
 function setConnection(status, label) {
-  els.connPill.className = `conn-chip ${status}`;
+  els.connPill.className = `conn ${status}`;
   els.connText.textContent = label;
 }
+
+// "şimdi", "3 dk önce"; past an hour, the clock time. The exact time sits in the tooltip.
+function renderLastSync() {
+  if (!state.syncedAt) return;
+  const d = new Date(state.syncedAt);
+  const mins = Math.floor((Date.now() - state.syncedAt) / 60_000);
+  const clock = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  els.lastSync.textContent = mins < 1 ? "şimdi" : mins < 60 ? `${mins} dk önce` : clock;
+  els.connPill.title = `Son yenileme ${clock}:${pad2(d.getSeconds())}`;
+}
+setInterval(renderLastSync, 15_000);
 
 async function initRealtime() {
   applyCompact(state.compact);
@@ -680,15 +691,25 @@ els.miniBar.addEventListener("mousedown", (ev) => {
   currentWin.startDragging().catch(() => {});
 });
 
-els.btnRefresh.addEventListener("click", async () => {
+async function manualRefresh() {
+  if (els.btnRefresh.disabled) return;
   els.btnRefresh.disabled = true;
+  els.btnRefresh.classList.add("is-spinning");
+  // Keep the spin on screen for at least one turn so a fast refresh still reads as one.
+  const minSpin = new Promise((r) => setTimeout(r, 700));
   try {
     const snap = await invoke("refresh");
+    setConnection("live", "Canlı");
     if (snap) renderSnapshot(snap);
+  } catch {
+    setConnection("error", "Yenilenemedi");
   } finally {
+    await minSpin;
+    els.btnRefresh.classList.remove("is-spinning");
     els.btnRefresh.disabled = false;
   }
-});
+}
+els.btnRefresh.addEventListener("click", manualRefresh);
 
 document.querySelectorAll('input[name="theme"]').forEach((radio) => {
   radio.addEventListener("change", () => {
@@ -755,7 +776,23 @@ els.btnSettings.addEventListener("click", () => toggleDrawer(true));
 els.btnCloseDrawer.addEventListener("click", () => toggleDrawer(false));
 els.drawerBackdrop.addEventListener("click", () => toggleDrawer(false));
 document.addEventListener("keydown", (ev) => {
-  if (ev.key === "Escape" && "open" in els.drawer.dataset) toggleDrawer(false);
+  if (ev.key === "Escape" && "open" in els.drawer.dataset) {
+    toggleDrawer(false);
+    return;
+  }
+  if (state.compact || !ev.ctrlKey || ev.altKey || ev.metaKey) return;
+  const key = ev.key.toLowerCase();
+  // Ctrl+R also stops the webview from reloading the whole page.
+  if (key === "r") {
+    ev.preventDefault();
+    manualRefresh();
+  } else if (key === ",") {
+    ev.preventDefault();
+    toggleDrawer(!("open" in els.drawer.dataset));
+  } else if (key === "m") {
+    ev.preventDefault();
+    invoke("show_minibar").catch(() => {});
+  }
 });
 
 let saveTimer = null;
