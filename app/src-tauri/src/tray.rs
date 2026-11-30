@@ -76,6 +76,9 @@ pub fn build_tooltip(snap: &Snapshot) -> String {
     let mut lines = Vec::with_capacity(4);
     lines.push("Burnrate".to_string());
     for p in &snap.providers {
+        if p.source_type == "awaiting" {
+            continue;
+        }
         let name = short_name(&p.id, &p.name);
         let pct = match p.five_hour.used_pct {
             Some(u) => format!("%{}", u.round() as i64),

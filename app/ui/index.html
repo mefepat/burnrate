@@ -46,7 +46,8 @@
       </header>
 
       <section id="mini-bar" class="mini-bar" hidden data-state="out" aria-label="Mini kota şeridi" title="Çift tıkla: paneli aç">
-        <div id="mini-bar-items" class="mini-bar-items"></div>
+        <div id="mini-bar-items" class="mini-bar-items" data-slide="in"></div>
+        <div id="mini-bar-dots" class="mini-dots" hidden aria-label="Sayfa göstergesi"></div>
         <div class="mini-bar-actions">
           <button id="btn-expand" class="mini-icon-btn" type="button" aria-label="Paneli aç" title="Paneli aç">
             <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7.5 8.5"/></svg>
@@ -89,37 +90,13 @@
               <h3 id="queue-title" class="insight-title">Sıradaki işler</h3>
               <p class="insight-sub">Kota boşa gidecekken ya da yeni pencere açılınca sana hatırlatılır.</p>
             </div>
-            <button id="btn-add-task" class="btn-text btn-add" type="button" aria-expanded="false" aria-controls="task-form">
+            <button id="btn-add-task" class="btn-text btn-add" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="task-modal">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
               İş ekle
             </button>
           </div>
 
           <div id="queue-now" class="queue-now" aria-live="polite"></div>
-
-          <form id="task-form" class="task-form" hidden novalidate>
-            <input id="task-title" class="text-input task-title-input" type="text" maxlength="120" autocomplete="off" placeholder="Ne yapmayı planlıyorsun?" aria-label="İşin adı" />
-            <div class="task-form-row">
-              <div class="field">
-                <label class="field-label" for="task-tool">Araç</label>
-                <select id="task-tool" class="select"></select>
-              </div>
-              <div class="field">
-                <span class="field-label" id="lbl-task-size">Büyüklük</span>
-                <div class="segmented" role="radiogroup" aria-labelledby="lbl-task-size">
-                  <label title="5 saatlik pencerenin yaklaşık %15'i"><input type="radio" name="taskSize" value="small" /><span>Küçük</span></label>
-                  <label title="5 saatlik pencerenin yaklaşık %35'i"><input type="radio" name="taskSize" value="medium" checked /><span>Orta</span></label>
-                  <label title="5 saatlik pencerenin yaklaşık %70'i"><input type="radio" name="taskSize" value="large" /><span>Büyük</span></label>
-                </div>
-              </div>
-            </div>
-            <textarea id="task-note" class="text-input task-note-input" rows="3" maxlength="4000" placeholder="Not ya da hazır prompt (isteğe bağlı). Önerildiğinde tek tıkla kopyalarsın." aria-label="Not ya da prompt"></textarea>
-            <div class="task-form-actions">
-              <p id="task-form-error" class="form-feedback" role="alert"></p>
-              <button id="btn-cancel-task" class="btn-text" type="button">Vazgeç</button>
-              <button id="btn-save-task" class="btn" type="submit">Ekle</button>
-            </div>
-          </form>
 
           <ul id="task-list" class="task-list"></ul>
           <p id="queue-empty" class="queue-empty" hidden>Henüz plan yok. Yapmayı düşündüğün bir işi ekle; kota boşa gidecekken sana hatırlatayım.</p>
@@ -284,6 +261,41 @@
         </form>
       </div>
     </aside>
+
+    <div id="task-modal" class="task-modal" hidden>
+      <div class="task-modal-backdrop" id="task-modal-backdrop"></div>
+      <div class="task-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
+        <div class="task-modal-header">
+          <h2 id="task-modal-title" class="task-modal-title">Yeni iş ekle</h2>
+          <button id="btn-close-task-modal" class="icon-btn sm" type="button" aria-label="Kapat">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <form id="task-form" class="task-form" novalidate>
+          <input id="task-title" class="text-input task-title-input" type="text" maxlength="120" autocomplete="off" placeholder="Ne yapmayı planlıyorsun?" aria-label="İşin adı" />
+          <div class="task-form-row">
+            <div class="field">
+              <label class="field-label" for="task-tool">Araç</label>
+              <select id="task-tool" class="select"></select>
+            </div>
+            <div class="field">
+              <span class="field-label" id="lbl-task-size">Büyüklük</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="lbl-task-size">
+                <label title="5 saatlik pencerenin yaklaşık %15'i"><input type="radio" name="taskSize" value="small" /><span>Küçük</span></label>
+                <label title="5 saatlik pencerenin yaklaşık %35'i"><input type="radio" name="taskSize" value="medium" checked /><span>Orta</span></label>
+                <label title="5 saatlik pencerenin yaklaşık %70'i"><input type="radio" name="taskSize" value="large" /><span>Büyük</span></label>
+              </div>
+            </div>
+          </div>
+          <textarea id="task-note" class="text-input task-note-input" rows="4" maxlength="4000" placeholder="Not ya da hazır prompt (isteğe bağlı). Önerildiğinde tek tıkla kopyalarsın." aria-label="Not ya da prompt"></textarea>
+          <div class="task-form-actions">
+            <p id="task-form-error" class="form-feedback" role="alert"></p>
+            <button id="btn-cancel-task" class="btn-text" type="button">Vazgeç</button>
+            <button id="btn-save-task" class="btn" type="submit">Ekle</button>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <script type="module" src="app.js"></script>
   </body>

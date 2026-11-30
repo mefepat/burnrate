@@ -2,6 +2,7 @@
 // The backend owns matching (engine/queue.rs); this module only shows and edits.
 
 import { reconcileKeyed } from "./dom.js";
+import { prefersReducedMotion } from "./motion.js";
 
 const SIZE_LABEL = { small: "Küçük", medium: "Orta", large: "Büyük" };
 const REASON = {
@@ -29,6 +30,10 @@ const els = {
   doneToggle: $("btn-show-done"),
   doneList: $("done-list"),
   addBtn: $("btn-add-task"),
+  modal: $("task-modal"),
+  modalBackdrop: $("task-modal-backdrop"),
+  modalTitle: $("task-modal-title"),
+  modalClose: $("btn-close-task-modal"),
   form: $("task-form"),
   title: $("task-title"),
   tool: $("task-tool"),
@@ -42,6 +47,7 @@ let invoke = null;
 let onSnapshot = () => {};
 let last = null; // latest snapshot
 let editingId = null;
+let modalHideTimer = 0;
 
 function toolName(id) {
   if (id === "any") return "Farketmez";
@@ -166,7 +172,7 @@ export function renderTasks(snapshot) {
   reconcileKeyed(els.list, open, spec);
   reconcileKeyed(els.doneList, done, spec);
 
-  els.empty.hidden = tasks.some((t) => !t.doneAt) || !els.form.hidden;
+  els.empty.hidden = tasks.some((t) => !t.doneAt);
   els.doneToggle.hidden = done.length === 0;
   els.doneToggle.textContent = `${els.doneList.hidden ? "Bitenleri göster" : "Bitenleri gizle"} (${done.length})`;
   if (!done.length) els.doneList.hidden = true;
@@ -180,26 +186,38 @@ async function call(cmd, args) {
   return snap;
 }
 
+function isModalOpen() {
+  return Boolean(els.modal && "open" in els.modal.dataset);
+}
+
 function openForm(task) {
+  clearTimeout(modalHideTimer);
   editingId = task?.id || null;
   els.title.value = task?.title || "";
   els.note.value = task?.note || "";
   fillToolSelect(task?.tool);
   const size = task?.size || "medium";
   els.form.querySelector(`input[name="taskSize"][value="${size}"]`).checked = true;
+  els.modalTitle.textContent = task ? "İşi düzenle" : "Yeni iş ekle";
   els.save.textContent = task ? "Kaydet" : "Ekle";
   els.error.textContent = "";
-  els.form.hidden = false;
-  els.empty.hidden = true;
+  els.modal.hidden = false;
+  void els.modal.offsetWidth;
+  els.modal.dataset.open = "";
   els.addBtn.setAttribute("aria-expanded", "true");
-  els.title.focus();
+  requestAnimationFrame(() => els.title.focus({ preventScroll: true }));
 }
 
 function closeForm() {
+  if (!els.modal || els.modal.hidden) return;
+  clearTimeout(modalHideTimer);
   editingId = null;
-  els.form.hidden = true;
+  delete els.modal.dataset.open;
   els.addBtn.setAttribute("aria-expanded", "false");
-  if (last) renderTasks(last);
+  const wait = prefersReducedMotion() ? 0 : 210;
+  modalHideTimer = setTimeout(() => {
+    if (!isModalOpen()) els.modal.hidden = true;
+  }, wait);
   els.addBtn.focus({ preventScroll: true });
 }
 
@@ -272,10 +290,13 @@ async function onAction(ev) {
 export function initTasks(opts) {
   invoke = opts.invoke;
   onSnapshot = opts.onSnapshot;
-  els.addBtn.addEventListener("click", () => (els.form.hidden ? openForm(null) : closeForm()));
+  els.addBtn.addEventListener("click", () => (isModalOpen() ? closeForm() : openForm(null)));
   els.cancel.addEventListener("click", closeForm);
+  els.modalClose?.addEventListener("click", closeForm);
+  els.modalBackdrop?.addEventListener("click", closeForm);
   els.form.addEventListener("submit", submitForm);
-  els.form.addEventListener("keydown", (ev) => {
+  document.addEventListener("keydown", (ev) => {
+    if (!isModalOpen()) return;
     if (ev.key === "Escape") {
       ev.stopPropagation();
       closeForm();

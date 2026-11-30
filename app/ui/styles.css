@@ -1378,3 +1378,152 @@ html[data-theme="light"] .mini-bar { border-color: #d9d9d9; }
 .btn-update:hover {
   opacity: 0.88;
 }
+
+/* ---------- Fluent blurred modal ("Sıradaki işler") ---------- */
+.task-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.task-modal[hidden] {
+  display: none;
+}
+
+.task-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(14, 14, 14, 0.42);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  opacity: 0;
+  transition: opacity 220ms var(--ease-out);
+}
+
+html[data-theme="dark"] .task-modal-backdrop {
+  background: rgba(0, 0, 0, 0.58);
+}
+
+.task-modal[data-open] .task-modal-backdrop {
+  opacity: 1;
+}
+
+.task-modal-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  border: 1px solid var(--border-mid);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.42), 0 0 0 1px var(--border-soft);
+  opacity: 0;
+  transform: translateY(14px) scale(0.96);
+  transition:
+    opacity 200ms var(--ease-fade),
+    transform var(--spring-snappy-dur) var(--spring-snappy);
+}
+
+.task-modal[data-open] .task-modal-dialog {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.task-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.task-modal-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.task-modal .task-form {
+  border: 0;
+  border-radius: 0;
+  padding: 18px 22px 22px;
+  background: transparent;
+}
+
+/* ---------- Mini bar fluent carousel transitions ---------- */
+.mini-bar-items {
+  transition:
+    opacity 180ms var(--ease-fade),
+    transform var(--spring-snappy-dur) var(--spring-snappy);
+  will-change: transform, opacity;
+}
+
+.mini-bar-items[data-slide="out"] {
+  opacity: 0;
+  transform: translateY(-7px);
+  transition-duration: 160ms, 160ms;
+}
+
+.mini-bar-items[data-slide="enter"] {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: none;
+}
+
+.mini-bar-items[data-slide="in"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.mini-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-soft);
+}
+
+.mini-dots[hidden] {
+  display: none;
+}
+
+.mini-dot {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-mid);
+  cursor: pointer;
+  transition:
+    width 240ms var(--ease-out),
+    background-color 200ms var(--ease-fade);
+}
+
+.mini-dot:hover {
+  background: var(--muted);
+}
+
+.mini-dot.is-active {
+  width: 11px;
+  background: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-modal-backdrop,
+  .task-modal-dialog,
+  .mini-bar-items,
+  .mini-dot {
+    transition: none !important;
+  }
+}

@@ -32,6 +32,7 @@ const els = {
   btnCloseMini: document.getElementById("btn-close-mini"),
   miniBar: document.getElementById("mini-bar"),
   miniBarItems: document.getElementById("mini-bar-items"),
+  miniBarDots: document.getElementById("mini-bar-dots"),
   btnRefresh: document.getElementById("btn-refresh"),
   btnSettings: document.getElementById("btn-settings"),
   btnCloseDrawer: document.getElementById("btn-close-drawer"),
@@ -302,6 +303,7 @@ const STATUS_LABEL = {
 };
 
 function statusLabelFor(p, severity, isProtectedIdle) {
+  if (p.sourceType === "awaiting") return "—";
   if (isProtectedIdle) return "Boşa yakma";
   if (STATUS_LABEL[severity]) return STATUS_LABEL[severity];
   return p.fiveHour?.state === "idle_reset" ? "Hazır" : "Dengede";
@@ -420,6 +422,111 @@ new ResizeObserver(() => {
   if (!miniResizeFrame) miniResizeFrame = requestAnimationFrame(syncMiniWidth);
 }).observe(els.miniBar);
 
+// Mini bar pagination: keeps the strip compact by showing 2 tools at a time and
+// rotating smoothly on an interval (pausing while hovered).
+const MINI_PAGE_SIZE = 2;
+const MINI_ROTATE_MS = 4500;
+const MINI_SWAP_MS = 170;
+const miniPager = {
+  providers: [],
+  page: 0,
+  hovered: false,
+  timer: 0,
+  swapTimer: 0,
+  nowSec: 0,
+  prefs: null
+};
+
+function renderMiniPage(animate = false) {
+  const list = miniPager.providers;
+  const pageCount = Math.max(1, Math.ceil(list.length / MINI_PAGE_SIZE));
+  miniPager.page = miniPager.page % pageCount;
+  const start = miniPager.page * MINI_PAGE_SIZE;
+  const slice = list.slice(start, start + MINI_PAGE_SIZE);
+
+  const commit = () => {
+    reconcileKeyed(els.miniBarItems, slice, {
+      key: (p) => p.id,
+      create: createChip,
+      update: (el, p, info) => updateChip(el, p, info, { nowSec: miniPager.nowSec, prefs: miniPager.prefs })
+    });
+    if (els.miniBarDots) {
+      els.miniBarDots.hidden = pageCount <= 1;
+      if (pageCount > 1) {
+        if (els.miniBarDots.childElementCount !== pageCount) {
+          els.miniBarDots.innerHTML = Array.from(
+            { length: pageCount },
+            (_, idx) => `<button type="button" class="mini-dot" data-page="${idx}" aria-label="Sayfa ${idx + 1}"></button>`
+          ).join("");
+        }
+        [...els.miniBarDots.children].forEach((dot, idx) => {
+          dot.classList.toggle("is-active", idx === miniPager.page);
+        });
+      }
+    }
+    syncMiniWidth();
+  };
+
+  if (!animate || prefersReducedMotion()) {
+    els.miniBarItems.dataset.slide = "in";
+    commit();
+    return;
+  }
+
+  clearTimeout(miniPager.swapTimer);
+  els.miniBarItems.dataset.slide = "out";
+  miniPager.swapTimer = setTimeout(() => {
+    commit();
+    els.miniBarItems.dataset.slide = "enter";
+    void els.miniBarItems.offsetWidth;
+    requestAnimationFrame(() => {
+      els.miniBarItems.dataset.slide = "in";
+    });
+  }, MINI_SWAP_MS);
+}
+
+function scheduleMiniRotate() {
+  clearInterval(miniPager.timer);
+  const pageCount = Math.ceil(miniPager.providers.length / MINI_PAGE_SIZE);
+  if (pageCount <= 1) return;
+  miniPager.timer = setInterval(() => {
+    if (!state.compact || miniPager.hovered || document.hidden) return;
+    const count = Math.ceil(miniPager.providers.length / MINI_PAGE_SIZE);
+    if (count <= 1) return;
+    miniPager.page = (miniPager.page + 1) % count;
+    renderMiniPage(true);
+  }, MINI_ROTATE_MS);
+}
+
+els.miniBar.addEventListener("mouseenter", () => {
+  miniPager.hovered = true;
+});
+els.miniBar.addEventListener("mouseleave", () => {
+  miniPager.hovered = false;
+});
+els.miniBar.addEventListener(
+  "wheel",
+  (ev) => {
+    const count = Math.ceil(miniPager.providers.length / MINI_PAGE_SIZE);
+    if (count <= 1) return;
+    ev.preventDefault();
+    const dir = ev.deltaY >= 0 ? 1 : -1;
+    miniPager.page = (miniPager.page + dir + count) % count;
+    renderMiniPage(true);
+    scheduleMiniRotate();
+  },
+  { passive: false }
+);
+els.miniBarDots?.addEventListener("click", (ev) => {
+  const btn = ev.target.closest("button[data-page]");
+  if (!btn) return;
+  const target = Number(btn.dataset.page);
+  if (Number.isNaN(target) || target === miniPager.page) return;
+  miniPager.page = target;
+  renderMiniPage(true);
+  scheduleMiniRotate();
+});
+
 // Enter/exit: the OS window shows and hides instantly, so the content scales and
 // fades in once it is on screen, and fades out before the window is hidden.
 const MINI_EXIT_MS = 160;
@@ -492,14 +599,12 @@ function renderSnapshot(snapshot) {
   els.actionBadge.textContent =
     rec.alertCount > 0 ? `${rec.alertCount} uyarı` : rec.tone === "ok" ? "Dengede" : "Öneri";
 
-  reconcileKeyed(els.miniBarItems, snapshot.providers, {
-    key: (p) => p.id,
-    create: createChip,
-    update: (el, p, info) => updateChip(el, p, info, { nowSec, prefs })
-  });
-  // Size the window now rather than on the next frame: a hidden window gets no frames,
-  // and it should already have the right width when it is shown.
-  syncMiniWidth();
+  const activeMini = snapshot.providers.filter((p) => p.sourceType !== "awaiting");
+  miniPager.providers = activeMini.length ? activeMini : snapshot.providers;
+  miniPager.nowSec = nowSec;
+  miniPager.prefs = prefs;
+  renderMiniPage(false);
+  scheduleMiniRotate();
   renderTools(snapshot.tools || [], cfg.disabledTools || []);
   renderUpdateBanner(snapshot.updateAvailable);
   if (!state.compact) renderTasks(snapshot);

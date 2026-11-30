@@ -131,10 +131,13 @@ pub fn refresh(app: &AppHandle, core: &Core, notify: bool, force: bool) -> Snaps
     let active = |id: &str| detect::is_active(&tools, &disabled, id);
     sync_sources(core, force, &active);
     let now_sec = now_unix_sec();
-    let raw_providers: Vec<_> = collect_all(&core.paths, now_sec)
+    let mut raw_providers: Vec<_> = collect_all(&core.paths, now_sec)
         .into_iter()
         .filter(|p| active(detect::tool_id_for_provider(&p.id)))
         .collect();
+    // Keep providers with real quota data at the top; sink awaiting/unauthenticated tools
+    // to the bottom so active tools are visible without scrolling.
+    raw_providers.sort_by_key(|p| p.updated_at.is_none());
     let providers = analyze_providers(raw_providers, &state.settings, now_sec);
     let recommendation = build_recommendation(&providers);
     let insights = build_insights(&providers, &state.settings, now_sec, &core.paths);
