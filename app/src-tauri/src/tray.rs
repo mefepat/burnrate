@@ -19,10 +19,10 @@ pub struct TrayMenuState {
     pub autostart_item: CheckMenuItem<Wry>,
 }
 
-/// Patch flower mark as a 32x32 alpha mask (generated from ui/brand/patch-flower.svg).
-const FLOWER_ALPHA: &[u8; 1024] = include_bytes!("../icons/tray-flower-32.alpha");
+/// Burnrate "B" (Patch Fell Regular) as a 32x32 alpha mask, same letter as app-icon.svg.
+const TRAY_ALPHA: &[u8; 1024] = include_bytes!("../icons/tray-b-32.alpha");
 
-/// The tray shows the Patch flower tinted by quota state (green / amber / red), in mid
+/// The tray shows the Burnrate B tinted by quota state (green / amber / red), in mid
 /// tones that read on both light and dark taskbars. Matches --ok/--warn/--danger in the UI.
 pub fn render_tray_icon(level: TrayLevel) -> Image<'static> {
     const SIZE: u32 = 32;
@@ -33,7 +33,7 @@ pub fn render_tray_icon(level: TrayLevel) -> Image<'static> {
     };
 
     let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
-    for &alpha in FLOWER_ALPHA.iter() {
+    for &alpha in TRAY_ALPHA.iter() {
         rgba.extend_from_slice(&[r, g, b, alpha]);
     }
     Image::new_owned(rgba, SIZE, SIZE)
