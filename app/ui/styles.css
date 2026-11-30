@@ -1341,3 +1341,40 @@ html[data-theme="light"] .mini-bar { border-color: #d9d9d9; }
   .mini-bar { transition: opacity var(--dur-fade) var(--ease-fade); }
   .switch::after { transition: none; }
 }
+
+/* Update available banner */
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border-mid);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.update-banner[hidden] {
+  display: none;
+}
+
+.btn-update {
+  appearance: none;
+  border: 0;
+  border-radius: 6px;
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-update:hover {
+  opacity: 0.88;
+}

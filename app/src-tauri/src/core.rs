@@ -15,8 +15,9 @@ use crate::engine::recommender::build_recommendation;
 use crate::detect::{self, DetectedTool};
 use crate::model::Snapshot;
 use crate::notify::evaluate_and_notify;
-use crate::store::{ensure_dir, load_state};
+use crate::store::{ensure_dir, load_state, save_state};
 use crate::tray::{self, TrayLevel};
+use crate::updater;
 use std::collections::HashMap;
 use std::fs;
 use std::sync::{Arc, Mutex};
@@ -139,11 +140,24 @@ pub fn refresh(app: &AppHandle, core: &Core, notify: bool, force: bool) -> Snaps
     let insights = build_insights(&providers, &state.settings, now_sec, &core.paths);
 
     let task_suggestions = suggest_tasks(&providers, &state.tasks, now_sec);
+    let update_available = updater::check_for_update(&core.paths.update_cache_file, now_sec);
 
     if notify {
         evaluate_and_notify(&providers, &task_suggestions, &core.paths.state_file, now_sec, |t, b| {
             send_native_toast(app, t, b).is_ok()
         });
+        if let Some(ref upd) = update_available {
+            let mut st = load_state(&core.paths.state_file);
+            let key = format!("update:{}", upd.version);
+            if st.settings.toast_enabled && !st.sent_notifications.contains_key(&key) {
+                let title = format!("Burnrate v{} hazır", upd.version);
+                let body = "Yeni sürümü indirmek için burnrate.patchtr.com'u aç.";
+                if send_native_toast(app, &title, body).is_ok() {
+                    st.sent_notifications.insert(key, now_sec);
+                    let _ = save_state(&st, &core.paths.state_file);
+                }
+            }
+        }
     }
 
     let snap = Snapshot {
@@ -155,6 +169,7 @@ pub fn refresh(app: &AppHandle, core: &Core, notify: bool, force: bool) -> Snaps
         tools,
         tasks: state.tasks,
         task_suggestions,
+        update_available,
     };
 
     if let Ok(mut guard) = core.snapshot.lock() {

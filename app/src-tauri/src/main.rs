@@ -10,6 +10,7 @@ mod model;
 mod notify;
 mod store;
 mod tray;
+mod updater;
 mod winmgr;
 
 use config::AppPaths;

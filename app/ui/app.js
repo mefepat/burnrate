@@ -41,6 +41,9 @@ const els = {
   settingsFeedback: document.getElementById("settings-feedback"),
   btnTestToast: document.getElementById("btn-test-toast"),
   actionBanner: document.getElementById("action-banner"),
+  updateBanner: document.getElementById("update-banner"),
+  updateText: document.getElementById("update-text"),
+  updateLink: document.getElementById("update-link"),
   actionHeadline: document.getElementById("action-headline"),
   actionDetail: document.getElementById("action-detail"),
   actionBadge: document.getElementById("action-badge"),
@@ -498,6 +501,7 @@ function renderSnapshot(snapshot) {
   // and it should already have the right width when it is shown.
   syncMiniWidth();
   renderTools(snapshot.tools || [], cfg.disabledTools || []);
+  renderUpdateBanner(snapshot.updateAvailable);
   if (!state.compact) renderTasks(snapshot);
   syncAppearanceControls(cfg, prefs);
 
@@ -523,6 +527,17 @@ function renderSnapshot(snapshot) {
 
   renderInsights(snapshot.insights);
   populateSettingsForm(cfg);
+}
+
+function renderUpdateBanner(upd) {
+  if (!els.updateBanner) return;
+  if (!upd || !upd.version) {
+    els.updateBanner.hidden = true;
+    return;
+  }
+  els.updateBanner.hidden = false;
+  els.updateText.textContent = `Yeni sürüm hazır: Burnrate v${upd.version}`;
+  if (upd.url) els.updateLink.dataset.href = upd.url;
 }
 
 function renderTools(tools, disabled) {

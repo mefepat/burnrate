@@ -236,6 +236,13 @@ pub struct Insights {
     pub efficiency: Efficiency,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateInfo {
+    pub version: String,
+    pub url: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
@@ -247,6 +254,7 @@ pub struct Snapshot {
     pub tools: Vec<crate::detect::DetectedTool>,
     pub tasks: Vec<PlannedTask>,
     pub task_suggestions: Vec<TaskSuggestion>,
+    pub update_available: Option<UpdateInfo>,
 }
 
 pub fn round1(x: f64) -> f64 {
