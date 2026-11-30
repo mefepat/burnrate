@@ -9,6 +9,7 @@ import {
 import { readPrefs, windowTone, providerTone, shownUsage, toneFromUsage } from "./js/tone.js";
 import { reconcileKeyed, setTone } from "./js/dom.js";
 import { initTasks, renderTasks } from "./js/tasks.js";
+import { applyStaticI18n, currencySymbol, dictFor } from "./js/i18n.js";
 
 installSpringTokens();
 
@@ -61,6 +62,8 @@ const els = {
   pnlBudgetSub: document.getElementById("pnl-budget-sub"),
   pnlBreakdownWrap: document.getElementById("pnl-breakdown-wrap"),
   pnlBreakdown: document.getElementById("pnl-breakdown"),
+  pnlHistoryWrap: document.getElementById("pnl-history-wrap"),
+  pnlHistory: document.getElementById("pnl-history"),
   tasksTabBadge: document.getElementById("tasks-tab-badge"),
   quotaTaskHint: document.getElementById("quota-task-hint"),
   quotaTaskHintText: document.getElementById("quota-task-hint-text"),
@@ -556,9 +559,13 @@ function exitMiniThen(action) {
 
 // ---------------------------------------------------------------------------
 
-function renderInsights(insights) {
+function renderInsights(insights, cfg = {}) {
   if (!insights) return;
-  const { hourlyBuckets = [], peakWindow, efficiency } = insights;
+  const { hourlyBuckets = [], peakWindow, efficiency, history = [] } = insights;
+  const lang = cfg.language || "tr";
+  const cur = cfg.currency || "TRY";
+  const sym = currencySymbol(cur);
+  const d = dictFor(lang);
 
   const maxVal = Math.max(1, ...hourlyBuckets);
   const inPeak = (h) => {
@@ -585,17 +592,21 @@ function renderInsights(insights) {
   if (efficiency?.efficiencyPct != null) {
     animateNumber(els.effPct, Math.round(efficiency.efficiencyPct), (n) => `%${n}`);
     if (els.pnlProfitWeek) {
-      els.pnlProfitWeek.textContent = `+₺${efficiency.weeklyUtilizedTry}`;
-      els.pnlProfitMonth.textContent = `Aylık tahmini +₺${efficiency.monthlyUtilizedTry ?? Math.round(efficiency.weeklyUtilizedTry * 4.33)}`;
+      els.pnlProfitWeek.textContent = `+${sym}${efficiency.weeklyUtilizedTry}`;
+      els.pnlProfitMonth.textContent = `${d.monthlyEst} +${sym}${efficiency.monthlyUtilizedTry ?? Math.round(efficiency.weeklyUtilizedTry * 4.33)}`;
     }
     if (els.pnlLossWeek) {
-      els.pnlLossWeek.textContent = `-₺${efficiency.weeklyUnusedTry}`;
-      els.pnlLossMonth.textContent = `Aylık tahmini -₺${efficiency.monthlyUnusedTry ?? Math.round(efficiency.weeklyUnusedTry * 4.33)}`;
+      els.pnlLossWeek.textContent = `-${sym}${efficiency.weeklyUnusedTry}`;
+      els.pnlLossMonth.textContent = `${d.monthlyEst} -${sym}${efficiency.monthlyUnusedTry ?? Math.round(efficiency.weeklyUnusedTry * 4.33)}`;
     }
     if (els.pnlBudgetSub) {
-      els.pnlBudgetSub.textContent = `Haftalık ₺${efficiency.weeklyTotalTry} · Aylık ₺${efficiency.monthlyTotalTry ?? Math.round(efficiency.weeklyTotalTry * 4.33)} bütçe`;
+      els.pnlBudgetSub.textContent = d.budgetFmt(
+        sym,
+        efficiency.weeklyTotalTry,
+        efficiency.monthlyTotalTry ?? Math.round(efficiency.weeklyTotalTry * 4.33)
+      );
     }
-    els.effSummary.textContent = `Abonelik bütçenin %${efficiency.efficiencyPct} kısmı değerlendirildi; kullanılmayan kısım haftalık ~₺${efficiency.weeklyUnusedTry} zarara karşılık geliyor.`;
+    els.effSummary.textContent = d.effSummaryFmt(sym, efficiency.efficiencyPct, efficiency.weeklyUnusedTry);
   } else {
     setStaticText(els.effPct, "—");
     if (els.pnlProfitWeek) {
@@ -607,7 +618,7 @@ function renderInsights(insights) {
       els.pnlLossMonth.textContent = "";
     }
     if (els.pnlBudgetSub) els.pnlBudgetSub.textContent = "";
-    els.effSummary.textContent = "Ayarlardan aylık abonelik tutarlarını girersen kâr/zarar hesabı burada görünür.";
+    els.effSummary.textContent = d.effEmpty;
   }
 
   const perTool = efficiency?.perTool || [];
@@ -621,20 +632,38 @@ function renderInsights(insights) {
           <span class="pnl-row-logo" aria-hidden="true">${providerLogo(row.id) || "•"}</span>
           <div>
             <div class="pnl-row-name">${escapeHtml(row.name)}</div>
-            <div class="pnl-row-meta">₺${row.monthlyCostTry}/ay · ₺${row.weeklyCostTry}/hafta</div>
+            <div class="pnl-row-meta">${sym}${row.monthlyCostTry}${d.perMonth} · ${sym}${row.weeklyCostTry}${d.perWeek}</div>
           </div>
         </div>
         <div class="pnl-row-pct">%${row.usedPct}</div>
         <div class="pnl-row-val tone-ok">
-          <div>+₺${row.weeklyUtilizedTry}<span class="pnl-unit">/hf</span></div>
-          <div class="pnl-row-sub">+₺${row.monthlyUtilizedTry}/ay</div>
+          <div>+${sym}${row.weeklyUtilizedTry}<span class="pnl-unit">${d.perWeek}</span></div>
+          <div class="pnl-row-sub">+${sym}${row.monthlyUtilizedTry}${d.perMonth}</div>
         </div>
         <div class="pnl-row-val tone-danger">
-          <div>-₺${row.weeklyUnusedTry}<span class="pnl-unit">/hf</span></div>
-          <div class="pnl-row-sub">-₺${row.monthlyUnusedTry}/ay</div>
+          <div>-${sym}${row.weeklyUnusedTry}<span class="pnl-unit">${d.perWeek}</span></div>
+          <div class="pnl-row-sub">-${sym}${row.monthlyUnusedTry}${d.perMonth}</div>
         </div>
       </div>`
       )
+      .join("");
+  }
+
+  if (els.pnlHistoryWrap && els.pnlHistory) {
+    els.pnlHistoryWrap.hidden = history.length === 0;
+    els.pnlHistory.innerHTML = history
+      .map((item) => {
+        const hs = currencySymbol(item.currency || cur);
+        const pct = Math.max(0, Math.min(100, item.efficiencyPct || 0));
+        return `
+        <div class="hist-col" title="${escapeHtml(item.weekKey)} · %${pct} (+${hs}${item.weeklyUtilized} / -${hs}${item.weeklyUnused})">
+          <div class="hist-pct">%${pct}</div>
+          <div class="hist-track">
+            <div class="hist-fill" style="height:${Math.max(8, pct)}%"></div>
+          </div>
+          <div class="hist-week">${escapeHtml(item.weekKey.replace(/^\d{4}-/, ""))}</div>
+        </div>`;
+      })
       .join("");
   }
 }
@@ -647,6 +676,13 @@ function renderSnapshot(snapshot) {
   const prefs = readPrefs(cfg);
 
   applyTheme(cfg.theme || "system", { animate: !isFirst });
+  applyStaticI18n(cfg.language || "tr", cfg.currency || "TRY");
+  document.querySelectorAll('input[name="language"]').forEach((r) => {
+    r.checked = r.value === (cfg.language || "tr");
+  });
+  document.querySelectorAll('input[name="currency"]').forEach((r) => {
+    r.checked = r.value === (cfg.currency || "TRY");
+  });
   applyCompact(state.compact);
 
   state.syncedAt = snapshot.generatedAt * 1000;
@@ -675,7 +711,7 @@ function renderSnapshot(snapshot) {
     els.actionDetail.textContent =
       "Claude Code, Codex veya Antigravity kurulunca burada kendiliğinden görünür. Kapattığın araçları Ayarlar > Araçlar bölümünden yeniden açabilirsin.";
     els.providersGrid.innerHTML = `<p class="empty-tools">Şu an kotası okunan bir araç yok.</p>`;
-    renderInsights(snapshot.insights);
+    renderInsights(snapshot.insights, cfg);
     populateSettingsForm(cfg);
     return;
   }
@@ -690,7 +726,7 @@ function renderSnapshot(snapshot) {
     update: (el, p, info) => updateRow(el, p, info, rowCtx)
   });
 
-  renderInsights(snapshot.insights);
+  renderInsights(snapshot.insights, cfg);
   populateSettingsForm(cfg);
 }
 
@@ -1067,6 +1103,8 @@ async function saveSettings() {
     monthlyCostTryCodex: Number(fd.get("monthlyCostTryCodex")),
     monthlyCostTryAntigravity: Number(fd.get("monthlyCostTryAntigravity")),
     toastEnabled: document.getElementById("set-toastEnabled").checked,
+    language: fd.get("language") || "tr",
+    currency: fd.get("currency") || "TRY",
     numberColorMode: fd.get("numberColorMode") || "threshold",
     numberWarnPct: Number(fd.get("numberWarnPct")),
     numberDangerPct: Number(fd.get("numberDangerPct"))

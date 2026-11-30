@@ -103,6 +103,16 @@ pub fn update_settings(partial: &Value, state_file: &Path) -> AppState {
             state.settings.theme = t.to_string();
         }
     }
+    if let Some(lang) = obj.get("language").and_then(|v| v.as_str()) {
+        if matches!(lang, "tr" | "en" | "de") {
+            state.settings.language = lang.to_string();
+        }
+    }
+    if let Some(cur) = obj.get("currency").and_then(|v| v.as_str()) {
+        if matches!(cur, "TRY" | "USD" | "EUR") {
+            state.settings.currency = cur.to_string();
+        }
+    }
 
     if let Some(m) = obj.get("numberColorMode").and_then(|v| v.as_str()) {
         if matches!(m, "threshold" | "status" | "off") {

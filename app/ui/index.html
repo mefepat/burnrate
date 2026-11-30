@@ -25,12 +25,12 @@
         </div>
 
         <nav class="view-tabs" role="tablist" aria-label="Sayfalar">
-          <button id="tab-quotas" class="view-tab" type="button" role="tab" data-view="quotas" aria-selected="true" aria-controls="panel-quotas">Kotalar</button>
+          <button id="tab-quotas" class="view-tab" type="button" role="tab" data-view="quotas" aria-selected="true" aria-controls="panel-quotas" data-i18n="tabQuotas">Kotalar</button>
           <button id="tab-tasks" class="view-tab" type="button" role="tab" data-view="tasks" aria-selected="false" aria-controls="panel-tasks">
-            <span>İşler</span>
+            <span data-i18n="tabTasks">İşler</span>
             <span id="tasks-tab-badge" class="tab-badge" hidden></span>
           </button>
-          <button id="tab-efficiency" class="view-tab" type="button" role="tab" data-view="efficiency" aria-selected="false" aria-controls="panel-efficiency">Verim</button>
+          <button id="tab-efficiency" class="view-tab" type="button" role="tab" data-view="efficiency" aria-selected="false" aria-controls="panel-efficiency" data-i18n="tabEfficiency">Verim</button>
         </nav>
 
         <nav class="nav-actions" aria-label="Kontroller">
@@ -131,24 +131,24 @@
           <section class="pnl-section" aria-labelledby="pnl-title">
             <div class="pnl-head">
               <div>
-                <h2 id="pnl-title" class="view-title">Abonelik kâr ve zararı</h2>
+                <h2 id="pnl-title" class="view-title" data-i18n="pnlTitle">Abonelik kâr ve zararı</h2>
                 <p id="eff-summary" class="insight-sub"></p>
               </div>
             </div>
 
             <div class="pnl-grid">
               <div class="pnl-stat">
-                <span class="sc-label pnl-label">Değerlendirilen (Kâr)</span>
+                <span class="sc-label pnl-label" data-i18n="pnlProfitLabel">Değerlendirilen (Kâr)</span>
                 <div id="pnl-profit-week" class="pnl-value tone-ok">—</div>
                 <p id="pnl-profit-month" class="pnl-sub"></p>
               </div>
               <div class="pnl-stat">
-                <span class="sc-label pnl-label">Boşa giden (Zarar)</span>
+                <span class="sc-label pnl-label" data-i18n="pnlLossLabel">Boşa giden (Zarar)</span>
                 <div id="pnl-loss-week" class="pnl-value tone-danger">—</div>
                 <p id="pnl-loss-month" class="pnl-sub"></p>
               </div>
               <div class="pnl-stat">
-                <span class="sc-label pnl-label">Haftalık verim</span>
+                <span class="sc-label pnl-label" data-i18n="pnlEffLabel">Haftalık verim</span>
                 <div id="eff-pct" class="pnl-value">—</div>
                 <p id="pnl-budget-sub" class="pnl-sub"></p>
               </div>
@@ -156,19 +156,24 @@
 
             <div id="pnl-breakdown-wrap" class="pnl-breakdown-wrap" hidden>
               <div class="pnl-table-head" aria-hidden="true">
-                <span>Araç</span>
-                <span>Kullanım</span>
-                <span>Değerlendirilen</span>
-                <span>Boşa giden</span>
+                <span data-i18n="pnlColTool">Araç</span>
+                <span data-i18n="pnlColUsage">Kullanım</span>
+                <span data-i18n="pnlColProfit">Değerlendirilen</span>
+                <span data-i18n="pnlColLoss">Boşa giden</span>
               </div>
               <div id="pnl-breakdown" class="pnl-breakdown"></div>
+            </div>
+
+            <div id="pnl-history-wrap" class="pnl-history-wrap" hidden>
+              <h3 class="insight-title" data-i18n="historyTitle">Haftalık geçmiş</h3>
+              <div id="pnl-history" class="pnl-history"></div>
             </div>
           </section>
 
           <section id="insights-strip" class="rhythm-section" aria-label="Çalışma ritmi">
             <div class="rhythm-head">
               <div>
-                <h3 class="insight-title">En yoğun saatlerin</h3>
+                <h3 class="insight-title" data-i18n="rhythmTitle">En yoğun saatlerin</h3>
                 <p id="peak-window-label" class="insight-sub">Son 7 gün</p>
               </div>
               <p id="threshold-summary" class="insight-foot"></p>
@@ -243,24 +248,40 @@
           <fieldset class="set-section">
             <legend class="sc-label">Abonelikler</legend>
             <p class="set-help">Haftalık verimi hesaplamak için aylık tutarlar. Kullanmadığın aracı 0 bırak.</p>
+            <div class="field">
+              <span class="field-label" id="lbl-currency" data-i18n="currencyLabel">Para birimi</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="lbl-currency">
+                <label><input type="radio" name="currency" value="TRY" checked /><span>₺ TRY</span></label>
+                <label><input type="radio" name="currency" value="USD" /><span>$ USD</span></label>
+                <label><input type="radio" name="currency" value="EUR" /><span>€ EUR</span></label>
+              </div>
+            </div>
             <div class="field-row">
               <div class="field">
                 <label for="set-monthlyCostTryClaude">Claude</label>
-                <div class="input-unit"><input id="set-monthlyCostTryClaude" name="monthlyCostTryClaude" type="number" min="0" max="50000" step="50" required /><span>₺/ay</span></div>
+                <div class="input-unit"><input id="set-monthlyCostTryClaude" name="monthlyCostTryClaude" type="number" min="0" max="50000" step="10" required /><span class="currency-unit">₺/ay</span></div>
               </div>
               <div class="field">
                 <label for="set-monthlyCostTryCodex">Codex</label>
-                <div class="input-unit"><input id="set-monthlyCostTryCodex" name="monthlyCostTryCodex" type="number" min="0" max="50000" step="50" required /><span>₺/ay</span></div>
+                <div class="input-unit"><input id="set-monthlyCostTryCodex" name="monthlyCostTryCodex" type="number" min="0" max="50000" step="10" required /><span class="currency-unit">₺/ay</span></div>
               </div>
               <div class="field">
                 <label for="set-monthlyCostTryAntigravity">Antigravity</label>
-                <div class="input-unit"><input id="set-monthlyCostTryAntigravity" name="monthlyCostTryAntigravity" type="number" min="0" max="50000" step="50" required /><span>₺/ay</span></div>
+                <div class="input-unit"><input id="set-monthlyCostTryAntigravity" name="monthlyCostTryAntigravity" type="number" min="0" max="50000" step="10" required /><span class="currency-unit">₺/ay</span></div>
               </div>
             </div>
           </fieldset>
 
           <fieldset class="set-section">
             <legend class="sc-label">Görünüm</legend>
+            <div class="field">
+              <span class="field-label" id="lbl-language" data-i18n="languageLabel">Dil</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="lbl-language">
+                <label><input type="radio" name="language" value="tr" checked /><span>Türkçe</span></label>
+                <label><input type="radio" name="language" value="en" /><span>English</span></label>
+                <label><input type="radio" name="language" value="de" /><span>Deutsch</span></label>
+              </div>
+            </div>
             <div class="field">
               <span class="field-label" id="lbl-theme">Tema</span>
               <div class="segmented" role="radiogroup" aria-labelledby="lbl-theme">

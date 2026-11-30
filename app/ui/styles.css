@@ -2002,3 +2002,58 @@ html[data-theme="dark"] .task-modal-backdrop {
     border-top: 1px solid var(--border-soft);
   }
 }
+
+/* ---------- Weekly history trend ("Haftalık geçmiş") ---------- */
+.pnl-history-wrap {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.pnl-history-wrap[hidden] {
+  display: none;
+}
+
+.pnl-history {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(56px, 84px));
+  gap: 12px;
+  margin-top: 14px;
+  align-items: end;
+}
+
+.hist-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hist-pct {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.hist-track {
+  width: 24px;
+  height: 68px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.hist-fill {
+  width: 100%;
+  border-radius: 6px;
+  background: var(--ok);
+  transition: height 320ms var(--ease-out);
+}
+
+.hist-week {
+  font-size: 0.7rem;
+  color: var(--faint);
+}

@@ -46,12 +46,15 @@
     "publisher": "Patch",
     "homepage": "https://burnrate.patchtr.com",
     "shortDescription": "AI agent quota tracker",
+    "category": "DeveloperTool",
     "copyright": "© 2026 Patch (patchtr.com). Apache-2.0.",
     "license": "Apache-2.0",
-    "targets": [
-      "msi",
-      "nsis"
-    ],
+    "targets": "all",
+    "linux": {
+      "deb": {
+        "depends": ["libayatana-appindicator3-1"]
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

@@ -224,11 +224,18 @@ pub fn build_insights(
     );
     let peak_window = find_peak_five_hour_block(&buckets);
     let efficiency = compute_efficiency(providers, settings);
+    let history = crate::history::record_and_load_history(
+        &paths.history_file,
+        &efficiency,
+        &settings.currency,
+        now_sec,
+    );
 
     Insights {
         hourly_buckets: buckets,
         peak_window,
         efficiency,
+        history,
     }
 }
 

@@ -6,6 +6,7 @@ mod config;
 mod core;
 mod detect;
 mod engine;
+mod history;
 mod model;
 mod notify;
 mod store;

@@ -13,6 +13,10 @@ pub struct Settings {
     pub toast_enabled: bool,
     pub toast_cooldown_minutes: i64,
     pub theme: String,
+    /// Display language: "tr", "en" or "de".
+    pub language: String,
+    /// Currency code for subscription cost & profit/loss display: "TRY", "USD" or "EUR".
+    pub currency: String,
     /// How quota numbers are coloured: "threshold", "status" or "off".
     pub number_color_mode: String,
     /// Used-% at which a number turns amber / red in "threshold" mode.
@@ -36,6 +40,8 @@ impl Default for Settings {
             toast_enabled: true,
             toast_cooldown_minutes: 45,
             theme: "system".to_string(),
+            language: "tr".to_string(),
+            currency: "TRY".to_string(),
             number_color_mode: "threshold".to_string(),
             number_warn_pct: 70,
             number_danger_pct: 90,
@@ -246,12 +252,24 @@ pub struct Efficiency {
     pub per_tool: Vec<ToolEfficiency>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct WeeklyHistoryEntry {
+    pub week_key: String,
+    pub efficiency_pct: i64,
+    pub weekly_total: i64,
+    pub weekly_utilized: i64,
+    pub weekly_unused: i64,
+    pub currency: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Insights {
     pub hourly_buckets: Vec<u64>,
     pub peak_window: PeakWindow,
     pub efficiency: Efficiency,
+    pub history: Vec<WeeklyHistoryEntry>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
