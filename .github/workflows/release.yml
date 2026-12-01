@@ -2,28 +2,43 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing version tag, e.g. v0.3.1'
+        required: true
+        type: string
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
-  publish-tauri:
+  build:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: windows-latest
-            args: "--bundles nsis,msi"
-          - platform: ubuntu-22.04
-            args: "--bundles appimage,deb"
+          - os: windows-latest
+            platform: windows
+            bundles: nsis,msi
+          - os: ubuntu-22.04
+            platform: linux
+            bundles: appimage,deb
 
-    runs-on: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -39,7 +54,7 @@ jobs:
           workspaces: "./app/src-tauri -> target"
 
       - name: Install Linux system dependencies
-        if: matrix.platform == 'ubuntu-22.04'
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -49,23 +64,55 @@ jobs:
             libssl-dev \
             patchelf
 
+      - name: Check sources and release version
+        run: node scripts/check-release.mjs
+
+      - name: Run frontend regression tests
+        run: node --test scripts/tone.test.mjs
+
       - name: Install frontend dependencies
         working-directory: app
         run: npm ci
 
       - name: Run Rust unit tests
         working-directory: app/src-tauri
-        run: cargo test
+        run: cargo test --locked
 
-      - name: Build and upload release bundles
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build installers
+        working-directory: app
+        run: npm run tauri build -- --ci --bundles ${{ matrix.bundles }} -- --locked
+
+      - name: Validate packages and generate checksums
+        run: node scripts/check-release.mjs ${{ matrix.platform }}
+
+      - name: Check Windows installer lifecycle
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/smoke-windows.ps1
+
+      - uses: actions/upload-artifact@v4
         with:
-          projectPath: app
-          tagName: ${{ github.ref_name }}
-          releaseName: "Burnrate ${{ github.ref_name }}"
-          releaseBody: "See the assets below to download Burnrate for Windows (.exe / .msi) or Linux (.AppImage / .deb)."
-          releaseDraft: false
-          prerelease: false
-          args: ${{ matrix.args }}
+          name: burnrate-${{ matrix.platform }}
+          path: release-artifacts/*
+          if-no-files-found: error
+
+  draft:
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: burnrate-*
+          path: release-artifacts
+          merge-multiple: true
+      - name: Create a draft only after all builds pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          gh release create "$RELEASE_TAG" release-artifacts/* \
+            --verify-tag --draft --title "Burnrate $RELEASE_TAG" \
+            --notes "Windows (.exe/.msi) and Linux (.AppImage/.deb) packages. Windows packages are currently unsigned. Review docs/RELEASE.md before publishing. SHA-256 checksums verify file integrity, not publisher identity."

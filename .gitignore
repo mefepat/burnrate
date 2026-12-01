@@ -2,3 +2,4 @@ node_modules/
 app/src-tauri/target/
 app/src-tauri/gen/
 *.tmp
+release-artifacts/
