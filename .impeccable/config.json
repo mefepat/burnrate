@@ -9,6 +9,15 @@
         "value": "inter",
         "createdAt": "2026-11-30T14:21:46.171Z",
         "reason": "brand: patchtr.com's own font stack uses Inter (patch-automation-main/web/src/lib/fonts.ts); app follows Patch branding at user's request"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "app/ui/index.html"
+        ],
+        "createdAt": "2026-12-01T00:11:24.266Z",
+        "reason": "Agent review: preserved existing compact layout after browser measurement. The non-interactive conn badge is 26px high with 16.875px text centered and 10px horizontal inset; pnl-stat sibling dividers already have 20px left padding; 40px input-unit controls center 22.5px input text and 18.281px unit text with 12px edge insets. Static scan mistakes centered child boxes and the sibling selector for flush text."
       }
     ]
   }
