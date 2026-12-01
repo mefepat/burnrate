@@ -317,9 +317,12 @@ const STATUS_LABEL = {
 };
 
 function statusLabelFor(p, severity, isProtectedIdle) {
-  if (p.sourceType === "awaiting") return "—";
+  const d = dictFor(state.snapshot?.settings?.language);
+  if (p.sourceType === "awaiting") return d.quotaPendingLabel;
+  if (p.isStale) return d.quotaStaleLabel;
   if (isProtectedIdle) return "Boşa yakma";
   if (STATUS_LABEL[severity]) return STATUS_LABEL[severity];
+  if (p.fiveHour?.state === "awaiting_data") return d.quotaPendingLabel;
   return p.fiveHour?.state === "idle_reset" ? "Hazır" : "Dengede";
 }
 
@@ -388,7 +391,8 @@ function createChip(p) {
 }
 
 function updateChip(el, p, { isNew }, { nowSec, prefs }) {
-  el.title = p.name;
+  const d = dictFor(state.snapshot?.settings?.language);
+  el.title = p.isStale ? `${p.name} · ${d.quotaStaleLabel}` : p.name;
   const name = p.id.startsWith("antigravity-") && p.model ? p.model.charAt(0) : "";
   const nameEl = el.querySelector(".mini-chip-name");
   nameEl.hidden = !name;
@@ -401,7 +405,7 @@ function updateChip(el, p, { isNew }, { nowSec, prefs }) {
   const cdEl = el.querySelector(".countdown");
   const textEl = el.querySelector(".mini-text");
 
-  const showCountdown = w5.state !== "idle_reset" && Boolean(w5.resetsAt);
+  const showCountdown = !p.isStale && w5.state !== "idle_reset" && Boolean(w5.resetsAt);
   const showPct = showCountdown && w5.usedPct != null;
   pctEl.hidden = !showPct;
   sepEl.hidden = !showPct;
@@ -415,7 +419,8 @@ function updateChip(el, p, { isNew }, { nowSec, prefs }) {
     cdEl.textContent = formatCountdownShort(w5.resetsAt, nowSec);
   } else {
     delete cdEl.dataset.resetsAt;
-    textEl.textContent = w5.state === "idle_reset" ? "Hazır" : "—";
+    textEl.textContent = p.sourceType === "awaiting" ? d.quotaPendingLabel
+      : p.isStale ? d.quotaStaleLabel : w5.state === "idle_reset" ? "Hazır" : d.quotaPendingLabel;
   }
 }
 
@@ -592,12 +597,12 @@ function renderInsights(insights, cfg = {}) {
   if (efficiency?.efficiencyPct != null) {
     animateNumber(els.effPct, Math.round(efficiency.efficiencyPct), (n) => `%${n}`);
     if (els.pnlProfitWeek) {
-      els.pnlProfitWeek.textContent = `+${sym}${efficiency.weeklyUtilizedTry}`;
-      els.pnlProfitMonth.textContent = `${d.monthlyEst} +${sym}${efficiency.monthlyUtilizedTry ?? Math.round(efficiency.weeklyUtilizedTry * 4.33)}`;
+      els.pnlProfitWeek.textContent = `~${sym}${efficiency.weeklyUtilizedTry}`;
+      els.pnlProfitMonth.textContent = `${d.monthlyEst} ${sym}${efficiency.monthlyUtilizedTry ?? Math.round(efficiency.weeklyUtilizedTry * 4.33)}`;
     }
     if (els.pnlLossWeek) {
-      els.pnlLossWeek.textContent = `-${sym}${efficiency.weeklyUnusedTry}`;
-      els.pnlLossMonth.textContent = `${d.monthlyEst} -${sym}${efficiency.monthlyUnusedTry ?? Math.round(efficiency.weeklyUnusedTry * 4.33)}`;
+      els.pnlLossWeek.textContent = `~${sym}${efficiency.weeklyUnusedTry}`;
+      els.pnlLossMonth.textContent = `${d.monthlyEst} ${sym}${efficiency.monthlyUnusedTry ?? Math.round(efficiency.weeklyUnusedTry * 4.33)}`;
     }
     if (els.pnlBudgetSub) {
       els.pnlBudgetSub.textContent = d.budgetFmt(
@@ -637,12 +642,12 @@ function renderInsights(insights, cfg = {}) {
         </div>
         <div class="pnl-row-pct">%${row.usedPct}</div>
         <div class="pnl-row-val tone-ok">
-          <div>+${sym}${row.weeklyUtilizedTry}<span class="pnl-unit">${d.perWeek}</span></div>
-          <div class="pnl-row-sub">+${sym}${row.monthlyUtilizedTry}${d.perMonth}</div>
+          <div>~${sym}${row.weeklyUtilizedTry}<span class="pnl-unit">${d.perWeek}</span></div>
+          <div class="pnl-row-sub">~${sym}${row.monthlyUtilizedTry}${d.perMonth}</div>
         </div>
         <div class="pnl-row-val tone-danger">
-          <div>-${sym}${row.weeklyUnusedTry}<span class="pnl-unit">${d.perWeek}</span></div>
-          <div class="pnl-row-sub">-${sym}${row.monthlyUnusedTry}${d.perMonth}</div>
+          <div>~${sym}${row.weeklyUnusedTry}<span class="pnl-unit">${d.perWeek}</span></div>
+          <div class="pnl-row-sub">~${sym}${row.monthlyUnusedTry}${d.perMonth}</div>
         </div>
       </div>`
       )
@@ -656,7 +661,7 @@ function renderInsights(insights, cfg = {}) {
         const hs = currencySymbol(item.currency || cur);
         const pct = Math.max(0, Math.min(100, item.efficiencyPct || 0));
         return `
-        <div class="hist-col" title="${escapeHtml(item.weekKey)} · %${pct} (+${hs}${item.weeklyUtilized} / -${hs}${item.weeklyUnused})">
+        <div class="hist-col" title="${escapeHtml(item.weekKey)} · %${pct} (${d.pnlColProfit}: ~${hs}${item.weeklyUtilized} / ${d.pnlColLoss}: ~${hs}${item.weeklyUnused})">
           <div class="hist-pct">%${pct}</div>
           <div class="hist-track">
             <div class="hist-fill" style="height:${Math.max(8, pct)}%"></div>

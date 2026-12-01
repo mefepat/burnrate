@@ -126,46 +126,48 @@
           </section>
         </div>
 
-        <!-- VIEW 3: VERİM (KÂR / ZARAR & RİTİM) -->
+        <!-- VIEW 3: VERİM (TAHMİNİ KULLANIM & RİTİM) -->
         <div id="panel-efficiency" class="view-panel" role="tabpanel" aria-labelledby="tab-efficiency" data-view-panel="efficiency" hidden>
           <section class="pnl-section" aria-labelledby="pnl-title">
             <div class="pnl-head">
               <div>
-                <h2 id="pnl-title" class="view-title" data-i18n="pnlTitle">Abonelik kâr ve zararı</h2>
+                <h2 id="pnl-title" class="view-title" data-i18n="pnlTitle">Tahmini abonelik kullanımı</h2>
                 <p id="eff-summary" class="insight-sub"></p>
               </div>
             </div>
 
             <div class="pnl-grid">
               <div class="pnl-stat">
-                <span class="sc-label pnl-label" data-i18n="pnlProfitLabel">Değerlendirilen (Kâr)</span>
+                <span class="sc-label pnl-label" data-i18n="pnlProfitLabel">Kullanılan pay (tahmini)</span>
                 <div id="pnl-profit-week" class="pnl-value tone-ok">—</div>
                 <p id="pnl-profit-month" class="pnl-sub"></p>
               </div>
               <div class="pnl-stat">
-                <span class="sc-label pnl-label" data-i18n="pnlLossLabel">Boşa giden (Zarar)</span>
+                <span class="sc-label pnl-label" data-i18n="pnlLossLabel">Kullanılmayan pay (tahmini)</span>
                 <div id="pnl-loss-week" class="pnl-value tone-danger">—</div>
                 <p id="pnl-loss-month" class="pnl-sub"></p>
               </div>
               <div class="pnl-stat">
-                <span class="sc-label pnl-label" data-i18n="pnlEffLabel">Haftalık verim</span>
+                <span class="sc-label pnl-label" data-i18n="pnlEffLabel">Haftalık kota kullanımı</span>
                 <div id="eff-pct" class="pnl-value">—</div>
                 <p id="pnl-budget-sub" class="pnl-sub"></p>
               </div>
             </div>
 
+            <p class="insight-foot" data-i18n="pnlMethod">Tutarlar, abonelik bedelinin güncel haftalık kota kullanımına oranlanmış tahminidir; ölçülmüş kazanç veya tasarruf değildir.</p>
+
             <div id="pnl-breakdown-wrap" class="pnl-breakdown-wrap" hidden>
               <div class="pnl-table-head" aria-hidden="true">
                 <span data-i18n="pnlColTool">Araç</span>
                 <span data-i18n="pnlColUsage">Kullanım</span>
-                <span data-i18n="pnlColProfit">Değerlendirilen</span>
-                <span data-i18n="pnlColLoss">Boşa giden</span>
+                <span data-i18n="pnlColProfit">Kullanılan pay</span>
+                <span data-i18n="pnlColLoss">Kullanılmayan pay</span>
               </div>
               <div id="pnl-breakdown" class="pnl-breakdown"></div>
             </div>
 
             <div id="pnl-history-wrap" class="pnl-history-wrap" hidden>
-              <h3 class="insight-title" data-i18n="historyTitle">Haftalık geçmiş</h3>
+              <h3 class="insight-title" data-i18n="historyTitle">Haftalık tahmin geçmişi</h3>
               <div id="pnl-history" class="pnl-history"></div>
             </div>
           </section>
@@ -255,6 +257,7 @@
                 <label><input type="radio" name="currency" value="USD" /><span>$ USD</span></label>
                 <label><input type="radio" name="currency" value="EUR" /><span>€ EUR</span></label>
               </div>
+              <small data-i18n="currencyHelp">Tüm tutarları seçtiğin para biriminde gir. Para birimini değiştirmek mevcut tutarları dönüştürmez.</small>
             </div>
             <div class="field-row">
               <div class="field">
@@ -329,7 +332,7 @@
               Burnrate açık kaynaktır. Kodu kullanabilir ve değiştirebilirsin; dağıtırken lisans ve
               Patch atfını korumalısın. Yeni sürümler burnrate.patchtr.com adresinde.
             </p>
-            <p class="set-help">Kotalar araçların kendi servislerinden, araçların bilgisayarında kayıtlı oturumuyla okunur. Uygulama başka hiçbir yere veri göndermez.</p>
+            <p class="set-help" data-i18n="privacySummary">Kotalar mevcut araç oturumlarıyla sağlayıcılardan okunur. Sürüm kontrolü için GitHub Releases API'sine bağlanılır. Analitik gönderilmez.</p>
             <div class="about-links">
               <button class="link" type="button" data-href="https://burnrate.patchtr.com">burnrate.patchtr.com</button>
               <button class="link" type="button" data-href="https://github.com/mefepat/burnrate">GitHub</button>

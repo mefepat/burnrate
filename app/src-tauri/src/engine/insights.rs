@@ -1,6 +1,6 @@
 use crate::config::{AppPaths, SEVEN_DAY_SEC};
 use crate::model::{
-    parse_num, AnalyzedProvider, Efficiency, Insights, PeakWindow, Settings, ToolEfficiency,
+    AnalyzedProvider, Efficiency, Insights, PeakWindow, Settings, ToolEfficiency,
 };
 use chrono::{Local, TimeZone, Timelike};
 use std::fs;
@@ -135,6 +135,14 @@ pub fn compute_efficiency(providers: &[AnalyzedProvider], settings: &Settings) -
         .max(1) as i64;
 
     for p in providers {
+        // Financial estimates require a fresh weekly reading. A short window or
+        // session count cannot stand in for a week's utilization.
+        let Some(weekly_used) = p.seven_day.used_pct.filter(|u| u.is_finite()) else {
+            continue;
+        };
+        if p.is_stale {
+            continue;
+        }
         let monthly = match p.id.as_str() {
             "claude" => settings.monthly_cost_try_claude,
             "codex" => settings.monthly_cost_try_codex,
@@ -151,18 +159,7 @@ pub fn compute_efficiency(providers: &[AnalyzedProvider], settings: &Settings) -
         weekly_total_try += weekly;
         monthly_total_try += monthly_f;
 
-        let mut ratio = 0.0_f64;
-        if let Some(u7) = p.seven_day.used_pct {
-            ratio = (u7 / 100.0).clamp(0.0, 1.0);
-        } else if let Some(s7) = p.meta.get("sessions7d").and_then(parse_num) {
-            if s7 > 0.0 {
-                ratio = (s7 / 20.0).min(0.85);
-            }
-        } else if let Some(u5) = p.five_hour.used_pct {
-            if u5 > 0.0 {
-                ratio = (u5 / 100.0).min(1.0);
-            }
-        }
+        let ratio = (weekly_used / 100.0).clamp(0.0, 1.0);
 
         let tool_w_util = weekly * ratio;
         let tool_m_util = monthly_f * ratio;
@@ -246,6 +243,34 @@ mod tests {
     use crate::engine::analyzer::analyze_providers;
     use crate::model::{RawProvider, RawWindow};
     use serde_json::Map;
+
+    #[test]
+    fn missing_or_stale_weekly_data_is_not_reported_as_financial_waste() {
+        let now = 1_700_000_000;
+        let raw = RawProvider {
+            id: "claude".into(), name: "Claude".into(), source_type: "live".into(),
+            source_label: "CANLI".into(), updated_at: Some(now), stale_sec: Some(0),
+            is_stale: false, model: None, meta: Map::new(),
+            five_hour: RawWindow::simple(Some(80.0), Some(now + 600), FIVE_HOUR_SEC, "active"),
+            seven_day: RawWindow::simple(None, None, SEVEN_DAY_SEC, "unknown"),
+        };
+        for (index, mut provider) in [raw.clone(), raw].into_iter().enumerate() {
+            if index == 1 {
+                provider.meta.insert("sessions7d".into(), serde_json::json!(12));
+            }
+            let analyzed = analyze_providers(vec![provider.clone()], &Settings::default(), now);
+            let eff = compute_efficiency(&analyzed, &Settings::default());
+            assert_eq!(eff.efficiency_pct, None);
+            assert!(eff.per_tool.is_empty());
+
+            provider.seven_day.used_pct = Some(50.0);
+            provider.is_stale = true;
+            let analyzed = analyze_providers(vec![provider], &Settings::default(), now);
+            let eff = compute_efficiency(&analyzed, &Settings::default());
+            assert_eq!(eff.efficiency_pct, None);
+            assert_eq!(eff.weekly_unused_try, 0);
+        }
+    }
 
     #[test]
     fn finds_peak_5hour_block_including_midnight_wrap() {

@@ -60,7 +60,7 @@ export function shownUsage(win) {
 
 /** Tone of one quota window (a 5-hour or weekly meter). */
 export function windowTone(win, prefs) {
-  if (!win || prefs.mode === "off") return "neutral";
+  if (!win || win.statusCode === "stale" || prefs.mode === "off") return "neutral";
   if (prefs.mode === "status") return toneFromStatus(win.severity);
   return toneFromUsage(shownUsage(win), prefs);
 }
@@ -70,6 +70,7 @@ export function windowTone(win, prefs) {
  * whose weekly quota is spent does not look fine because its 5-hour window is empty.
  */
 export function providerTone(provider, prefs) {
+  if (provider.isStale) return "neutral";
   const a = windowTone(provider.fiveHour, prefs);
   const b = windowTone(provider.sevenDay, prefs);
   return TONE_RANK[a] >= TONE_RANK[b] ? a : b;

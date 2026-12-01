@@ -315,18 +315,34 @@ pub fn analyze_providers(
 ) -> Vec<AnalyzedProvider> {
     snapshots
         .into_iter()
-        .map(|snap| AnalyzedProvider {
-            id: snap.id,
-            name: snap.name,
-            source_type: snap.source_type,
-            source_label: snap.source_label,
-            updated_at: snap.updated_at,
-            stale_sec: snap.stale_sec,
-            is_stale: snap.is_stale,
-            model: snap.model,
-            five_hour: analyze_window(&snap.five_hour, WindowKind::FiveHour, settings, now_sec),
-            seven_day: analyze_window(&snap.seven_day, WindowKind::SevenDay, settings, now_sec),
-            meta: snap.meta,
+        .map(|snap| {
+            let analyze = |win: &RawWindow, kind| {
+                let mut result = analyze_window(win, kind, settings, now_sec);
+                if snap.is_stale {
+                    result.alert = None;
+                    result.severity = "muted".to_string();
+                    if result.used_pct.is_some() {
+                        result.status_code = "stale".to_string();
+                        result.status_label = "Son bilinen değer • Güncelleme bekleniyor".to_string();
+                    }
+                }
+                result
+            };
+            let five_hour = analyze(&snap.five_hour, WindowKind::FiveHour);
+            let seven_day = analyze(&snap.seven_day, WindowKind::SevenDay);
+            AnalyzedProvider {
+                id: snap.id,
+                name: snap.name,
+                source_type: snap.source_type,
+                source_label: snap.source_label,
+                updated_at: snap.updated_at,
+                stale_sec: snap.stale_sec,
+                is_stale: snap.is_stale,
+                model: snap.model,
+                five_hour,
+                seven_day,
+                meta: snap.meta,
+            }
         })
         .collect()
 }
@@ -335,6 +351,24 @@ pub fn analyze_providers(
 mod tests {
     use super::*;
     use crate::config::{FIVE_HOUR_SEC, SEVEN_DAY_SEC};
+
+    #[test]
+    fn stale_readings_keep_values_without_actionable_alerts() {
+        let now = 1_700_000_000;
+        let provider = RawProvider {
+            id: "claude".into(), name: "Claude".into(),
+            source_type: "live".into(), source_label: "SON DEĞER".into(),
+            updated_at: Some(now - 1_000), stale_sec: Some(1_000), is_stale: true,
+            model: None, meta: Default::default(),
+            five_hour: RawWindow::simple(Some(20.0), Some(now + 600), FIVE_HOUR_SEC, "active"),
+            seven_day: RawWindow::simple(Some(20.0), Some(now + 3_600), SEVEN_DAY_SEC, "active"),
+        };
+        let result = analyze_providers(vec![provider], &Settings::default(), now);
+        assert_eq!(result[0].five_hour.used_pct, Some(20.0));
+        assert!(result[0].five_hour.alert.is_none());
+        assert!(result[0].seven_day.alert.is_none());
+        assert_eq!(result[0].five_hour.status_code, "stale");
+    }
 
     #[test]
     fn triggers_burn_warning_when_under_75m_and_under_60pct_on_5h() {

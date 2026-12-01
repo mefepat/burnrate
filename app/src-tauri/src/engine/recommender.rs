@@ -7,9 +7,21 @@ struct AlertCandidate<'a> {
 }
 
 pub fn build_recommendation(providers: &[AnalyzedProvider]) -> Recommendation {
+    let providers: Vec<_> = providers.iter().filter(|p| {
+        !p.is_stale && (p.five_hour.used_pct.is_some() || p.seven_day.used_pct.is_some()
+            || (p.five_hour.state == "estimated_window" && p.five_hour.resets_at.is_some()))
+    }).collect();
+    if providers.is_empty() {
+        return Recommendation {
+            tone: "info".to_string(),
+            headline: "Güncel kota verisi bekleniyor.".to_string(),
+            action: "Araçtaki oturumunu ve bağlantını kontrol edip yeniden yenileyebilirsin.".to_string(),
+            target_provider_id: None, alert_count: 0, protected_idle_ids: Vec::new(),
+        };
+    }
     let mut alerts: Vec<AlertCandidate> = Vec::new();
 
-    for p in providers {
+    for p in &providers {
         if let Some(ref alert) = p.five_hour.alert {
             alerts.push(AlertCandidate {
                 priority: if alert.level == "critical" { 100 } else { 80 },
@@ -54,14 +66,17 @@ pub fn build_recommendation(providers: &[AnalyzedProvider]) -> Recommendation {
     // Near-cap rerouting
     let near_cap = providers
         .iter()
+        .copied()
         .find(|p| p.five_hour.status_code == "near_cap" || p.seven_day.status_code == "near_cap");
 
     let best_headroom = {
         let mut cands: Vec<&AnalyzedProvider> = providers
             .iter()
+            .copied()
             .filter(|p| {
                 p.five_hour.status_code != "near_cap"
-                    && p.five_hour.unused_pct.is_none_or(|u| u >= 30.0)
+                    && p.seven_day.status_code != "near_cap"
+                    && p.five_hour.unused_pct.is_some_and(|u| u >= 30.0)
             })
             .collect();
         cands.sort_by(|a, b| {
@@ -94,6 +109,7 @@ pub fn build_recommendation(providers: &[AnalyzedProvider]) -> Recommendation {
     // Idle 5h window protection
     let active_providers: Vec<&AnalyzedProvider> = providers
         .iter()
+        .copied()
         .filter(|p| {
             (p.five_hour.state == "active" || p.five_hour.state == "estimated_window")
                 && p.five_hour.status_code != "near_cap"
@@ -101,6 +117,7 @@ pub fn build_recommendation(providers: &[AnalyzedProvider]) -> Recommendation {
         .collect();
     let idle_providers: Vec<&AnalyzedProvider> = providers
         .iter()
+        .copied()
         .filter(|p| p.five_hour.state == "idle_reset")
         .collect();
 
@@ -133,6 +150,7 @@ pub fn build_recommendation(providers: &[AnalyzedProvider]) -> Recommendation {
     let surplus = {
         let mut cands: Vec<&AnalyzedProvider> = providers
             .iter()
+            .copied()
             .filter(|p| {
                 p.seven_day.status_code == "under_pace" || p.five_hour.status_code == "under_pace"
             })
@@ -165,7 +183,7 @@ pub fn build_recommendation(providers: &[AnalyzedProvider]) -> Recommendation {
 
     Recommendation {
         tone: "ok".to_string(),
-        headline: "Tüm kotalar dengede — şu an yanmak üzere olan bir hak yok.".to_string(),
+        headline: "Güncel kota verilerinde şu an yanmak üzere olan bir hak görünmüyor.".to_string(),
         action: "Mevcut çalışma ritmini koruyabilirsin.".to_string(),
         target_provider_id: None,
         alert_count: 0,
@@ -195,6 +213,27 @@ mod tests {
             seven_day: seven,
             meta: Map::new(),
         }
+    }
+
+    #[test]
+    fn stale_or_missing_readings_do_not_claim_balanced_quotas() {
+        let now = 1_700_000_000;
+        let mut raw = make_raw("claude", "Claude",
+            RawWindow::simple(Some(95.0), Some(now + 600), FIVE_HOUR_SEC, "active"),
+            RawWindow::simple(Some(20.0), Some(now + 3_600), SEVEN_DAY_SEC, "active"));
+        raw.is_stale = true;
+        let analyzed = analyze_providers(vec![raw], &Settings::default(), now);
+        let rec = build_recommendation(&analyzed);
+        assert_eq!(rec.alert_count, 0);
+        assert!(rec.target_provider_id.is_none());
+        assert_eq!(rec.tone, "info");
+
+        let raw = make_raw("codex", "Codex",
+            RawWindow::simple(None, None, FIVE_HOUR_SEC, "awaiting_data"),
+            RawWindow::simple(None, None, SEVEN_DAY_SEC, "unknown"));
+        let rec = build_recommendation(&analyze_providers(vec![raw], &Settings::default(), now));
+        assert_eq!(rec.tone, "info");
+        assert!(rec.target_provider_id.is_none());
     }
 
     #[test]

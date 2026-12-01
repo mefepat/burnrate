@@ -84,7 +84,7 @@ pub fn build_tooltip(snap: &Snapshot) -> String {
             Some(u) => format!("%{}", u.round() as i64),
             None => "—".to_string(),
         };
-        let rem = format_short_rem(p);
+        let rem = if p.is_stale { "Son değer".to_string() } else { format_short_rem(p) };
         lines.push(format!("{name} {pct} · {rem}"));
     }
     let joined = lines.join("\n");

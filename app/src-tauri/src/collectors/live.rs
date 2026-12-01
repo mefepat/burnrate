@@ -87,7 +87,7 @@ pub fn in_backoff(path: &Path, now: i64) -> bool {
 
 /// Converts a reported window into the analyzer's RawWindow.
 ///
-/// * reset time in the past → the window has rolled over: 0% and idle.
+/// * reset time in the past → wait for the service to confirm the next window.
 /// * 0% used and the reset is a full window away → the window has not started yet
 ///   (Codex/Antigravity report a rolling "would reset at" even when idle).
 pub fn to_raw_window(w: Option<&LiveWindow>, duration_sec: i64, now: i64) -> RawWindow {
@@ -95,13 +95,18 @@ pub fn to_raw_window(w: Option<&LiveWindow>, duration_sec: i64, now: i64) -> Raw
         return RawWindow::simple(None, None, duration_sec, "unknown");
     };
     let expired = w.resets_at.is_some_and(|r| r <= now);
+    if expired {
+        let mut pending = RawWindow::simple(None, None, duration_sec, "awaiting_data");
+        pending.last_resets_at = w.resets_at;
+        return pending;
+    }
     let not_started =
         w.used_pct <= 0.0 && w.resets_at.is_some_and(|r| r - now >= duration_sec - 120);
-    if expired || not_started {
+    if not_started {
         return RawWindow {
             used_pct: Some(0.0),
             resets_at: None,
-            last_resets_at: w.resets_at.filter(|_| expired),
+            last_resets_at: None,
             duration_sec,
             state: "idle_reset".to_string(),
             tokens_used: None,
@@ -185,7 +190,7 @@ pub fn build_provider_with_durations(
         };
     };
     let stale_sec = r.updated_at.map(|u| (now - u).max(0));
-    let is_stale = stale_sec.is_none_or(|s| s > STALE_AFTER_SEC);
+    let is_stale = error.is_some() || stale_sec.is_none_or(|s| s > STALE_AFTER_SEC);
     RawProvider {
         id: id.to_string(),
         name: name.to_string(),
@@ -257,14 +262,57 @@ mod tests {
     use super::*;
 
     #[test]
-    fn expired_window_rolls_over_to_idle() {
+    fn expired_window_waits_for_a_confirmed_reading() {
         let w = LiveWindow {
             used_pct: 40.0,
             resets_at: Some(1_000),
         };
         let raw = to_raw_window(Some(&w), 18_000, 2_000);
-        assert_eq!(raw.state, "idle_reset");
-        assert_eq!(raw.used_pct, Some(0.0));
+        assert_eq!(raw.state, "awaiting_data");
+        assert_eq!(raw.used_pct, None);
+        assert_eq!(raw.last_resets_at, Some(1_000));
+    }
+
+    #[test]
+    fn failed_sync_marks_even_a_recent_reading_stale() {
+        let now = 100_000;
+        let window = LiveWindow { used_pct: 25.0, resets_at: Some(now + 1_800) };
+        let provider = build_provider(
+            "claude", "Claude", Some(Reading {
+                source_label: "CANLI", updated_at: Some(now - 30),
+                five_hour: Some(&window), seven_day: None,
+            }), Some("Oturum sona erdi".to_string()), None, Map::new(), now,
+        );
+        assert!(provider.is_stale);
+        assert_eq!(provider.source_label, "SON DEĞER");
+        assert_eq!(provider.five_hour.used_pct, Some(25.0));
+    }
+
+    #[test]
+    fn failed_requests_preserve_quota_and_success_clears_backoff() {
+        let path = std::env::temp_dir().join(format!(
+            "burnrate-live-{}-{}.json", std::process::id(),
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos(),
+        ));
+        let fresh = || LiveCache {
+            five_hour: Some(LiveWindow { used_pct: 42.0, resets_at: Some(now_sec() + 3_600) }),
+            ..Default::default()
+        };
+        write_success(&path, fresh());
+        for status in [401, 0, 429] {
+            let until = now_sec() + 600;
+            write_failure(&path, status, "request failed", Some(until));
+            let cache = read_cache(&path).unwrap();
+            assert_eq!(cache.five_hour.unwrap().used_pct, 42.0);
+            assert_eq!(cache.status, Some(status));
+            assert!(in_backoff(&path, until - 1));
+            assert!(!in_backoff(&path, until));
+        }
+        write_success(&path, fresh());
+        let cache = read_cache(&path).unwrap();
+        assert!(cache.error.is_none());
+        assert!(cache.retry_after_until.is_none());
+        fs::remove_file(path).unwrap();
     }
 
     #[test]
