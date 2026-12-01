@@ -46,7 +46,7 @@ Reads real quota percentages directly from each agent's own service using the si
 - **Theme**: Dark theme (`#0e0e0e` ground, `#1a1a1a` surface, `#262626` elevated surface, `#ededed` ink, `#a8a8a8` muted, `#8f8f8f` faint, `#2a2a2a` soft border, `#4a4a4a` mid border) following Patch's monochrome identity.
 - **Status accents (functional only)**: Muted earthy quota tones from the app (`--ok: #74b98c`, `--warn: #e3a344`, `--danger: #f97066`).
 - **Logo**: Either the Patch Fell capital **B** mark (`/burnrate/burnrate-icon.svg`) or the "Burnrate" wordmark, never both side by side. The B goes only in square-ish spaces (app icon, favicon, tray, avatars, square social images); everywhere else (header, navbar, footer, banners, wide share images) uses the wordmark. The B replaces the Patch flower as the product mark; Patch (`patchtr.com`) attribution stays in About and Footer.
-- **Typography**: Patch Fell (serif display/headings), Patch Fell SC (small-caps functional labels), Inter (UI/body), Fira Code (mono/versions/paths).
+- **Desktop typography**: Patch Fell is reserved for the wordmark and large headings. Navigation, small headings, labels and controls use the sans-serif UI stack; functional labels do not use Patch Fell SC. Numeric fallback remains defined by the desktop CSS.
 
 ## Evidence on Hand
 

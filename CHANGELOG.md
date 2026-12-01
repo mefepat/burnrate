@@ -10,6 +10,7 @@
 
 ### Changed
 
+- Navigation uses plain text tabs and an active underline; empty task counts stay hidden. Serif display typography is reserved for the wordmark and large headings, with sans-serif text for controls and labels.
 - Subscription amounts are labelled as estimates of used/unused shares in Turkish, English and German, with the calculation explained.
 - Privacy documentation includes quota services, GitHub version checks and local storage.
 - Release packages are validated, accompanied by SHA-256 checksums and collected into a draft only after both platform jobs pass; Windows NSIS lifecycle checks run on a disposable runner.

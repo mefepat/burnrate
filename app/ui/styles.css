@@ -3,7 +3,7 @@
    Monochrome surfaces and type, like patchtr.com. Colour is used only to
    carry quota state, in muted earthy tones: --ok (room left), --warn
    (spend it / running fast), --danger (near the limit / critical).
-   Type: Patch Fell (serif, headings) · system sans (UI) · Patch Fell SC (labels).
+   Type: Patch Fell (wordmark and large headings) · system sans (UI).
    ===================================================================== */
 
 @font-face {
@@ -20,14 +20,6 @@
   font-style: italic;
   font-display: swap;
 }
-@font-face {
-  font-family: "Patch Fell SC";
-  src: url("fonts/patch-fell-sc.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
 /* Patch Fell draws old-style numerals, which read poorly for quota numbers.
    Digits, % and : come from a serif with lining figures instead, in every font stack
    (serif and sans), so numbers are always serif but never Patch Fell. */
@@ -39,7 +31,6 @@
 
 :root {
   --font-serif: "Patch Digits", "Patch Fell", Georgia, "Times New Roman", serif;
-  --font-serif-sc: "Patch Digits", "Patch Fell SC", "Patch Fell", Georgia, serif;
   --font-sans: "Patch Digits", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
 
   --background: #fafafa;
@@ -140,8 +131,9 @@ input {
 
 .sc-label {
   margin: 0;
-  font-family: var(--font-serif-sc);
-  font-size: 0.95rem;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--muted);
 }
@@ -433,8 +425,9 @@ input {
 
 .tools-head {
   padding: 16px 0 10px;
-  font-family: var(--font-serif-sc);
-  font-size: 0.95rem;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
   color: var(--muted);
 }
 
@@ -478,9 +471,9 @@ input {
 
 .provider-name {
   margin: 0;
-  font-family: var(--font-serif);
-  font-size: 1.25rem;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
   line-height: 1.2;
 }
 
@@ -620,9 +613,9 @@ input {
 
 .insight-title {
   margin: 0;
-  font-family: var(--font-serif);
-  font-size: 1.375rem;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  font-weight: 600;
   line-height: 1.2;
 }
 
@@ -670,7 +663,7 @@ input {
 
 .eff-metric {
   margin: 8px 0 4px;
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 3.5rem;
   font-weight: 400;
   line-height: 1;
@@ -1147,9 +1140,9 @@ html[data-theme="light"] .mini-bar { border-color: #d9d9d9; }
 
 .now-title {
   margin: 4px 0 0;
-  font-family: var(--font-serif);
-  font-size: 1.375rem;
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 500;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -1222,8 +1215,9 @@ html[data-theme="light"] .mini-bar { border-color: #d9d9d9; }
 }
 
 .task-size {
-  font-family: var(--font-serif-sc);
-  font-size: 0.875rem;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
   color: var(--muted);
 }
 
@@ -1716,30 +1710,42 @@ html[data-theme="dark"] .task-modal-backdrop {
 /* ---------- 3-Tab Navigation (Kotalar · İşler · Verim) ---------- */
 .view-tabs {
   display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
+  align-self: stretch;
+  align-items: stretch;
+  gap: 16px;
 }
 
 .view-tab {
   appearance: none;
+  position: relative;
   border: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 14px;
-  border-radius: var(--radius-pill);
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 0;
   background: transparent;
   color: var(--muted);
   font-family: var(--font-sans);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+  transition: color 160ms var(--ease-out);
+}
+
+.view-tab::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 2px;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 160ms var(--ease-out);
 }
 
 .view-tab:hover {
@@ -1747,33 +1753,34 @@ html[data-theme="dark"] .task-modal-backdrop {
 }
 
 .view-tab[aria-selected="true"] {
-  background: var(--ink);
-  color: var(--background);
+  color: var(--ink);
+}
+
+.view-tab[aria-selected="true"]::after {
+  opacity: 1;
+}
+
+.view-tab:focus-visible {
+  outline-offset: -4px;
 }
 
 .tab-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 5px;
-  border-radius: 999px;
+  font-family: var(--font-sans);
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
-  background: var(--surface-2);
-  color: var(--ink);
+  color: var(--faint);
 }
 
-.view-tab[aria-selected="true"] .tab-badge {
-  background: color-mix(in srgb, var(--background) 20%, transparent);
-  color: var(--background);
+.tab-badge[hidden] {
+  display: none;
 }
 
 .tab-badge.is-alert {
-  background: var(--warn);
-  color: #111111;
+  color: var(--warn);
 }
 
 .view-panel[hidden] {
@@ -1886,7 +1893,7 @@ html[data-theme="dark"] .task-modal-backdrop {
 }
 
 .pnl-value {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: 2.6rem;
   line-height: 1.05;
   letter-spacing: -0.02em;
@@ -1919,9 +1926,10 @@ html[data-theme="dark"] .task-modal-backdrop {
 .pnl-table-head {
   padding: 0 0 10px;
   border-bottom: 1px solid var(--border-soft);
-  font-family: var(--font-serif-sc);
-  font-size: 0.875rem;
-  letter-spacing: 0.04em;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   color: var(--faint);
 }
 
