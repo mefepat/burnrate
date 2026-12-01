@@ -12,21 +12,21 @@ from pathlib import Path
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
-UI = HERE.parent.parent / "ui"
+APP = HERE.parents[1]
+UI = APP / "ui"
 SCALE = 2  # render at 2x, then downsample for clean anti-aliasing
 
 INK = "#111111"
 PAPER = "#fafafa"
 WHITE = "#ffffff"
 
-flower_svg = (UI / "brand" / "patch-flower.svg").read_text(encoding="utf-8")
+icon_url = (APP / "app-icon.svg").as_uri()
 font_url = (UI / "fonts" / "patch-fell-regular.woff2").as_uri()
 font_sc_url = (UI / "fonts" / "patch-fell-sc.woff2").as_uri()
 
 
-def flower(color: str, height: int) -> str:
-    svg = flower_svg.replace("<svg ", f'<svg style="height:{height}px;width:auto;display:block;fill:{color}" ', 1)
-    return svg
+def app_icon(size: int) -> str:
+    return f'<img src="{icon_url}" width="{size}" height="{size}" alt="" style="display:block">'
 
 
 BASE_CSS = f"""
@@ -41,12 +41,12 @@ body {{ -webkit-font-smoothing: antialiased; }}
 
 
 def side_panel(w: int, h: int) -> str:
-    """Dark welcome/finish panel: flower, wordmark, tagline, maker."""
+    """Dark welcome/finish panel with the Burnrate icon and wordmark."""
     return f"""
 <div style="width:{w}px;height:{h}px;background:{INK};color:{PAPER};display:flex;flex-direction:column;
             align-items:center;justify-content:space-between;padding:58px 16px 22px;">
   <div style="display:flex;flex-direction:column;align-items:center;gap:20px;">
-    {flower(PAPER, 72)}
+    {app_icon(72)}
     <div class="word" style="font-size:30px;">Burnrate</div>
     <div style="width:28px;height:1px;background:#4a4a4a;"></div>
     <div class="word" style="font-size:14px;line-height:1.35;text-align:center;color:#bdbdbd;font-style:normal;">
@@ -57,10 +57,10 @@ def side_panel(w: int, h: int) -> str:
 </div>"""
 
 
-def lockup(color: str, flower_h: int, font: int) -> str:
+def lockup(color: str, icon_size: int, font: int) -> str:
     return f"""
 <div style="display:flex;align-items:center;gap:8px;color:{color};">
-  {flower(color, flower_h)}
+  {app_icon(icon_size)}
   <div class="word" style="font-size:{font}px;">Burnrate</div>
 </div>"""
 

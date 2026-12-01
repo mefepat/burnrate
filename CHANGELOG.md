@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Windows installer screens use the Burnrate application icon in place of the Patch flower.
 - Failed quota requests preserve the last reading without treating it as fresh or generating usage alerts.
 - Expired cached windows wait for a confirmed reading instead of assuming zero usage.
 - Weekly subscription estimates require fresh weekly quota data; short windows and session counts no longer substitute for it.
