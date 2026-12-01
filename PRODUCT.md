@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Developers and power users on Windows 10/11 (x64) who use multiple AI coding agents—specifically Claude Code, Codex, and Antigravity—and want to track their real 5-hour and weekly usage quotas without wasting paid capacity or hitting surprise rate limits.
+Developers and power users who use multiple AI coding agents—Claude Code, Codex, Antigravity, Gemini CLI and GitHub Copilot—and want to track the quota periods each service exposes. Windows 10/11 x64 is the main target; Linux packaging is configured in CI.
 
 ## Product Purpose
 
@@ -22,18 +22,21 @@ Reads real quota percentages directly from each agent's own service using the si
 
 - Desktop app built with Tauri + Rust + vanilla HTML/CSS/JS; ships as Windows x64 `.exe` (NSIS per-user installer, no admin rights required) and `.msi` (enterprise/IT deployment) via GitHub Releases (`github.com/mefepat/burnrate`).
 - Website hosted inside `patch-automation-main/web` (Next.js 16, React 19, Tailwind CSS, `motion`, `lucide-react`) and served at `https://burnrate.patchtr.com` via host rewrites in `next.config.ts`.
-- Currently supports Windows 10/11 (x64); macOS and Linux builds are planned ("Coming soon").
+- Windows 10/11 x64 packages use NSIS/MSI. Linux AppImage/deb packaging is configured; verify published assets and runtime behavior before claiming release availability. macOS builds remain planned. Website download copy lives in the separate website repository and needs reconciliation there.
 - Trilingual website experience: English (default), Turkish, and German (`en` / `tr` / `de`) with instant client-side switching and `localStorage` persistence on a single URL.
 - Dedicated legal subpages at `/kvkk`, `/gizlilik`, and `/lisans` (accessible on `burnrate.patchtr.com/...` and `/burnrate/...`).
 
 ## Capabilities and Constraints
 
-- Auto-detects installed AI agents on launch: actively tracks real quotas for **Claude Code**, **Codex**, and **Antigravity**; detects and lists other tools (Cursor, Windsurf, Gemini CLI, GitHub Copilot, Kiro, Ollama, LM Studio) whose quotas are not yet readable.
+- Auto-detects installed agents. Quota collectors exist for **Claude Code**, **Codex**, **Antigravity**, **Gemini CLI** (daily) and **GitHub Copilot** (monthly). Reads depend on existing sessions and service responses. Cursor, Windsurf, Kiro, opencode, Qwen Code, Ollama and LM Studio are detected without quota collectors.
 - Warns before a 5-hour window resets with unused capacity via Windows notifications.
-- Mini bar: slim always-on-top strip (600x52 px) at the edge of the screen showing every agent's usage in one line.
+- Mini bar: compact always-on-top strip at the screen edge; dimensions and paging are controlled by the desktop app.
 - System tray integration: sits next to the clock, hover for summary, click for full panel.
 - Local settings in `~/.burnrate/` (agent toggles, warning thresholds, subscription costs for weekly efficiency, light/dark/system theme, start with Windows).
-- Privacy: connects only to Anthropic (Claude Code), OpenAI (Codex), and the local Antigravity process; zero analytics, zero third-party servers.
+- Privacy: quota requests go to Anthropic, OpenAI, Google, GitHub and the local Antigravity process. Version checks also contact GitHub Releases, without agent credentials. No analytics or central Burnrate usage collection. Settings, tasks, caches and weekly estimates remain in `~/.burnrate/`; these files are not additionally encrypted by the app. See `docs/PRIVACY.md`.
+- Tasks are suggested when quota would expire or a new window opens. Financial figures are estimates of subscription cost allocated by fresh weekly quota usage, not measured earnings or savings. Missing/stale weekly data is omitted, rather than replaced with short-window usage or session counts. Weekly estimate history retains up to eight ISO weeks. Currency selection does not convert entered costs.
+- Existing update checks link to the download page. There is no in-app update installation yet. Windows Authenticode signing and Tauri updater signing are separate future requirements.
+- Release workflow validates versions, locked dependencies, tests and packages, produces SHA-256 checksums and creates a draft after both platform jobs pass. A disposable Windows runner checks the NSIS process lifecycle; manual older-version upgrade, MSI and interactive UI checks remain required (`docs/RELEASE.md`).
 - Unsigned installer caveat: Windows SmartScreen may show "Windows protected your PC" (More info -> Run anyway).
 - Open source under Apache License 2.0 with NOTICE attribution to Patch (`patchtr.com`).
 - Contact email: `info@patchtr.com`.
@@ -49,7 +52,7 @@ Reads real quota percentages directly from each agent's own service using the si
 
 - Real app source and UI in `app/ui/` (`index.html`, `styles.css`, `app.js`).
 - Real Burnrate `B` vector logo at `patch-automation-main/web/public/burnrate/burnrate-icon.svg` and `burnrate-icon-512.png`.
-- Real GitHub repository (`https://github.com/mefepat/burnrate`), v0.1.0 release artifacts (`Burnrate_0.1.0_x64-setup.exe`, `Burnrate_0.1.0_x64_en-US.msi`), Apache-2.0 LICENSE and NOTICE.
+- Real GitHub repository (`https://github.com/mefepat/burnrate`), Apache-2.0 LICENSE and NOTICE. Current source version is in `app/src-tauri/tauri.conf.json` and `Cargo.toml`; do not infer live release availability from the local version or old v0.1.0 artifact examples.
 - Real Patch founder/company copy in `patch-automation-main/web/src/content/about.ts` (Efe Muhsin Pat, Patch, `info@patchtr.com`).
 - Absences (must not fabricate): no user count claims, no fake testimonials, no fake benchmarks, no fabricated macOS/Linux release dates.
 
