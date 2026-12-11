@@ -7,6 +7,7 @@ Burnrate hesap açtırmaz ve merkezi analitik/izleme sunucusu kullanmaz. Kota ok
 | Amaç | Hedef | Kullanılan bilgi |
 | --- | --- | --- |
 | Claude kota sorgusu | `api.anthropic.com` | Mevcut Claude oturumu |
+| Claude OAuth token yenileme | `platform.claude.com` / `console.anthropic.com` | Süresi dolan oturumun `refreshToken` bilgisi (yalnızca CLI yenilemezse) |
 | Codex kota sorgusu | `chatgpt.com` | Mevcut Codex oturumu |
 | Gemini CLI proje ve kota sorgusu | `cloudcode-pa.googleapis.com` | Mevcut Gemini CLI oturumu ve proje bilgisi |
 | Copilot kota sorgusu | `api.github.com/copilot_internal/user` | Mevcut Copilot oturumu |

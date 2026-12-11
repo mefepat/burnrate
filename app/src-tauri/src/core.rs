@@ -86,7 +86,9 @@ fn sync_sources(core: &Core, force: bool, active: impl Fn(&str) -> bool) {
     let p = &core.paths;
     std::thread::scope(|s| {
         if active("claude") && claim(core, "claude", CLAUDE_POLL_SEC, CLAUDE_FORCE_GAP_SEC, force) {
-            s.spawn(|| sync_claude_usage(&p.claude_creds_file, &p.claude_usage_cache_file));
+            s.spawn(move || {
+                sync_claude_usage(&p.claude_creds_file, &p.claude_usage_cache_file, force)
+            });
         }
         if active("codex") && claim(core, "codex", CODEX_POLL_SEC, FORCE_MIN_GAP_SEC, force) {
             s.spawn(|| sync_codex_usage(&p.codex_auth_file, &p.codex_usage_cache_file));

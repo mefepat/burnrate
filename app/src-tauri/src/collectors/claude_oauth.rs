@@ -1,21 +1,28 @@
 //! Claude subscription quota straight from Anthropic's OAuth usage endpoint.
 //!
-//! The access token in `~/.claude/.credentials.json` expires every few hours and Claude
-//! Code only refreshes it while it runs. We never refresh it ourselves: refresh tokens
-//! rotate, so doing it outside Claude Code would log Claude Code out. Instead we run
-//! `claude auth status`, which makes Claude Code refresh and rewrite the file itself
-//! without sending any prompt (no quota is used).
+//! The access token in `~/.claude/.credentials.json` expires every few hours.
+//! We first try `claude auth status` so Claude Code CLI can refresh the file itself;
+//! if that does not update an expired token (e.g. when only Claude Desktop is open or
+//! `claude auth status` skips refreshing), we fall back to refreshing via Anthropic's
+//! OAuth token endpoint and atomically writing the rotated tokens back to
+//! `~/.claude/.credentials.json` without sending any prompt (no quota is used).
 
 use crate::collectors::live::{self, LiveCache, LiveWindow};
 use crate::model::parse_num;
+use crate::store::atomic_write_json;
 use chrono::DateTime;
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 const USAGE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
+const OAUTH_TOKEN_URLS: [&str; 2] = [
+    "https://platform.claude.com/v1/oauth/token",
+    "https://console.anthropic.com/v1/oauth/token",
+];
+const OAUTH_CLIENT_ID: &str = "9d1c250a-e61b-44d9-88ed-5944d1962f5e";
 const USER_AGENT: &str = "claude-code/2.1.332";
 /// Minimum gap between `claude auth status` runs, so a broken CLI is not spawned every poll.
 const CLI_REFRESH_GAP: Duration = Duration::from_secs(10 * 60);
@@ -24,6 +31,7 @@ static LAST_CLI_REFRESH: Mutex<Option<Instant>> = Mutex::new(None);
 
 struct Creds {
     access_token: String,
+    refresh_token: Option<String>,
     expires_at: Option<i64>,
     plan: Option<String>,
 }
@@ -39,6 +47,11 @@ fn read_creds(creds_file: &Path) -> Option<Creds> {
         .to_string();
     Some(Creds {
         access_token,
+        refresh_token: oauth
+            .get("refreshToken")
+            .and_then(|t| t.as_str())
+            .filter(|t| !t.is_empty())
+            .map(|s| s.to_string()),
         expires_at: oauth
             .get("expiresAt")
             .and_then(parse_num)
@@ -70,12 +83,12 @@ fn find_claude_cli() -> Option<PathBuf> {
 }
 
 /// Asks Claude Code to refresh its own OAuth token. Returns true if it ran.
-fn cli_refresh() -> bool {
+fn cli_refresh(force: bool) -> bool {
     {
         let Ok(mut last) = LAST_CLI_REFRESH.lock() else {
             return false;
         };
-        if last.is_some_and(|t| t.elapsed() < CLI_REFRESH_GAP) {
+        if !force && last.is_some_and(|t| t.elapsed() < CLI_REFRESH_GAP) {
             return false;
         }
         *last = Some(Instant::now());
@@ -153,9 +166,60 @@ fn fetch(token: &str) -> Fetch {
     }
 }
 
-pub fn sync_claude_usage(creds_file: &Path, cache_file: &Path) {
+fn apply_oauth_refresh(creds_file: &Path, resp: &Value, now: i64) -> Option<Creds> {
+    let access_token = resp
+        .get("access_token")
+        .and_then(|t| t.as_str())
+        .filter(|t| !t.is_empty())?
+        .to_string();
+    let new_refresh = resp
+        .get("refresh_token")
+        .and_then(|t| t.as_str())
+        .filter(|t| !t.is_empty())
+        .map(|s| s.to_string());
+    let expires_in = resp.get("expires_in").and_then(parse_num).unwrap_or(28_800.0) as i64;
+    let expires_at_sec = now + expires_in.max(60);
+
+    let raw = fs::read_to_string(creds_file).ok()?;
+    let mut root: Value = serde_json::from_str(&raw).ok()?;
+    let oauth = root.get_mut("claudeAiOauth")?.as_object_mut()?;
+    oauth.insert("accessToken".to_string(), json!(access_token));
+    oauth.insert("expiresAt".to_string(), json!(expires_at_sec * 1000));
+    if let Some(rt) = &new_refresh {
+        oauth.insert("refreshToken".to_string(), json!(rt));
+    }
+    atomic_write_json(creds_file, &root).ok()?;
+    read_creds(creds_file)
+}
+
+fn oauth_refresh(creds_file: &Path, refresh_token: &str, now: i64) -> Option<Creds> {
+    let body = json!({
+        "grant_type": "refresh_token",
+        "client_id": OAUTH_CLIENT_ID,
+        "refresh_token": refresh_token,
+    });
+    for url in OAUTH_TOKEN_URLS {
+        let Ok(resp) = ureq::post(url)
+            .set("Content-Type", "application/json")
+            .set("User-Agent", USER_AGENT)
+            .timeout(Duration::from_secs(10))
+            .send_json(body.clone())
+        else {
+            continue;
+        };
+        let Ok(data) = resp.into_json::<Value>() else {
+            continue;
+        };
+        if let Some(creds) = apply_oauth_refresh(creds_file, &data, now) {
+            return Some(creds);
+        }
+    }
+    None
+}
+
+pub fn sync_claude_usage(creds_file: &Path, cache_file: &Path, force: bool) {
     let now = live::now_sec();
-    if live::in_backoff(cache_file, now) {
+    if live::should_skip_for_backoff(cache_file, Some(creds_file), now, force) {
         return;
     }
 
@@ -171,14 +235,22 @@ pub fn sync_claude_usage(creds_file: &Path, cache_file: &Path) {
 
     let expiring = |c: &Creds| c.expires_at.is_some_and(|e| e <= now + 120);
     if expiring(&creds) {
-        cli_refresh();
-        match read_creds(creds_file) {
-            Some(c) if !expiring(&c) => creds = c,
-            _ => {
+        cli_refresh(force);
+        let refreshed = match read_creds(creds_file) {
+            Some(c) if !expiring(&c) => Some(c),
+            _ => creds
+                .refresh_token
+                .as_deref()
+                .and_then(|rt| oauth_refresh(creds_file, rt, now))
+                .filter(|c| !expiring(c)),
+        };
+        match refreshed {
+            Some(c) => creds = c,
+            None => {
                 live::write_failure(
                     cache_file,
                     401,
-                    "Token yenilenemedi · claude'u bir kez aç",
+                    "Token yenilenemedi · terminalde claude'u aç",
                     Some(now + 600),
                 );
                 return;
@@ -188,12 +260,22 @@ pub fn sync_claude_usage(creds_file: &Path, cache_file: &Path) {
 
     let mut result = fetch(&creds.access_token);
     if let Fetch::Status(401, _) = result {
-        // Token revoked early: let Claude Code refresh once and retry.
-        if cli_refresh() {
+        // Token revoked early: let Claude Code refresh once, or fall back to OAuth refresh.
+        if cli_refresh(force) {
             if let Some(c) = read_creds(creds_file) {
                 if c.access_token != creds.access_token {
                     creds = c;
                     result = fetch(&creds.access_token);
+                }
+            }
+        }
+        if let Fetch::Status(401, _) = result {
+            if let Some(rt) = creds.refresh_token.as_deref() {
+                if let Some(c) = oauth_refresh(creds_file, rt, now) {
+                    if c.access_token != creds.access_token {
+                        creds = c;
+                        result = fetch(&creds.access_token);
+                    }
                 }
             }
         }
@@ -250,6 +332,44 @@ mod tests {
         let c = parse_usage(&json!({ "five_hour": null, "seven_day": null }), None);
         assert!(c.five_hour.is_none() && c.seven_day.is_none());
     }
+
+    #[test]
+    fn apply_oauth_refresh_updates_tokens_and_preserves_fields() {
+        let path = std::env::temp_dir().join(format!(
+            "burnrate-claude-creds-{}-{}.json",
+            std::process::id(),
+            live::now_sec()
+        ));
+        let initial = json!({
+            "claudeAiOauth": {
+                "accessToken": "old-access",
+                "refreshToken": "old-refresh",
+                "expiresAt": 1000,
+                "subscriptionType": "pro",
+                "scopes": ["user:inference"]
+            },
+            "otherKey": 42
+        });
+        fs::write(&path, serde_json::to_string_pretty(&initial).unwrap()).unwrap();
+
+        let resp = json!({
+            "access_token": "new-access",
+            "refresh_token": "new-refresh",
+            "expires_in": 3600
+        });
+        let creds = apply_oauth_refresh(&path, &resp, 1_000_000).unwrap();
+        assert_eq!(creds.access_token, "new-access");
+        assert_eq!(creds.refresh_token.as_deref(), Some("new-refresh"));
+        assert_eq!(creds.expires_at, Some(1_003_600));
+        assert_eq!(creds.plan.as_deref(), Some("pro"));
+
+        let saved: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(saved["otherKey"], 42);
+        assert_eq!(saved["claudeAiOauth"]["scopes"][0], "user:inference");
+        assert_eq!(saved["claudeAiOauth"]["expiresAt"], 1_003_600_000i64);
+
+        let _ = fs::remove_file(&path);
+    }
 }
 
 #[cfg(test)]
@@ -263,6 +383,6 @@ mod live_tests {
         let cli = find_claude_cli();
         println!("claude cli: {cli:?}");
         assert!(cli.is_some());
-        assert!(cli_refresh(), "claude auth status should exit 0");
+        assert!(cli_refresh(true), "claude auth status should exit 0");
     }
 }

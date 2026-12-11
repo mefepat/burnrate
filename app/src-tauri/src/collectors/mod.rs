@@ -47,7 +47,7 @@ mod live_tests {
     #[ignore]
     fn live_sync_all_sources() {
         let p = AppPaths::detect();
-        claude_oauth::sync_claude_usage(&p.claude_creds_file, &p.claude_usage_cache_file);
+        claude_oauth::sync_claude_usage(&p.claude_creds_file, &p.claude_usage_cache_file, true);
         codex_live::sync_codex_usage(&p.codex_auth_file, &p.codex_usage_cache_file);
         antigravity_live::sync_antigravity_usage(
             &p.antigravity_daemon_dir,

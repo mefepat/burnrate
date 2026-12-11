@@ -86,6 +86,42 @@ pub fn in_backoff(path: &Path, now: i64) -> bool {
         .is_some_and(|until| now < until)
 }
 
+/// Like `in_backoff`, but allows manual refreshes (`force = true`) and freshly updated
+/// credential files to bypass non-429 (auth) backoffs so a new login takes effect immediately.
+pub fn should_skip_for_backoff(
+    cache_file: &Path,
+    creds_file: Option<&Path>,
+    now: i64,
+    force: bool,
+) -> bool {
+    let Some(cache) = read_cache(cache_file) else {
+        return false;
+    };
+    let Some(until) = cache.retry_after_until else {
+        return false;
+    };
+    if now >= until {
+        return false;
+    }
+    if cache.status == Some(429) {
+        return true;
+    }
+    if force {
+        return false;
+    }
+    if let (Some(cf), Some(checked_at)) = (creds_file, cache.checked_at) {
+        let mtime = fs::metadata(cf)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs() as i64);
+        if mtime.is_some_and(|m| m > checked_at) {
+            return false;
+        }
+    }
+    true
+}
+
 /// Converts a reported window into the analyzer's RawWindow.
 ///
 /// * reset time in the past → wait for the service to confirm the next window.
@@ -339,5 +375,19 @@ mod tests {
         assert_eq!(raw.state, "active");
         assert_eq!(raw.used_pct, Some(53.0));
         assert_eq!(raw.resets_at, Some(now + 3_600));
+    }
+
+    #[test]
+    fn manual_refresh_bypasses_auth_backoff_but_respects_429() {
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let cache = std::env::temp_dir().join(format!("burnrate-backoff-{nanos}.json"));
+        let now = now_sec();
+        write_failure(&cache, 401, "auth expired", Some(now + 600));
+        assert!(should_skip_for_backoff(&cache, None, now + 10, false));
+        assert!(!should_skip_for_backoff(&cache, None, now + 10, true));
+
+        write_failure(&cache, 429, "rate limited", Some(now + 600));
+        assert!(should_skip_for_backoff(&cache, None, now + 10, true));
+        let _ = fs::remove_file(cache);
     }
 }
