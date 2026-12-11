@@ -638,6 +638,17 @@ input {
   color: var(--danger);
 }
 
+.reset-credit-exp {
+  font-size: 0.72rem;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.reset-credit-exp.is-warn { color: var(--warn); }
+.reset-credit-exp.is-danger { color: var(--danger); }
+
 .reset-credits-grid {
   display: flex;
   flex-direction: column;

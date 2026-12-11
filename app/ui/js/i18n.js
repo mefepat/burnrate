@@ -55,7 +55,9 @@ export const STRINGS = {
     resetCreditCountLabel: "hak",
     resetCreditAuto: "Otomatik",
     resetCreditManual: "Elle girildi",
-    resetCreditPillFmt: (n) => `${n} sıfırlama`
+    resetCreditPillFmt: (n) => `${n} sıfırlama`,
+    resetCreditExpFmt: (days, hours, dateStr) =>
+      days >= 2 ? `Son ${dateStr} · ${days}g` : `${hours}sa kaldı · ${dateStr}`
   },
   en: {
     quotaStaleLabel: "Last reading",
@@ -101,7 +103,9 @@ export const STRINGS = {
     resetCreditCountLabel: "left",
     resetCreditAuto: "Auto",
     resetCreditManual: "Manual",
-    resetCreditPillFmt: (n) => `${n} reset${n === 1 ? "" : "s"}`
+    resetCreditPillFmt: (n) => `${n} reset${n === 1 ? "" : "s"}`,
+    resetCreditExpFmt: (days, hours, dateStr) =>
+      days >= 2 ? `Exp ${dateStr} · ${days}d` : `${hours}h left · ${dateStr}`
   },
   de: {
     quotaStaleLabel: "Letzter Wert",
@@ -147,7 +151,9 @@ export const STRINGS = {
     resetCreditCountLabel: "Stk.",
     resetCreditAuto: "Auto",
     resetCreditManual: "Manuell",
-    resetCreditPillFmt: (n) => `${n} Reset${n === 1 ? "" : "s"}`
+    resetCreditPillFmt: (n) => `${n} Reset${n === 1 ? "" : "s"}`,
+    resetCreditExpFmt: (days, hours, dateStr) =>
+      days >= 2 ? `Bis ${dateStr} · ${days}T` : `Noch ${hours}h · ${dateStr}`
   }
 };
 

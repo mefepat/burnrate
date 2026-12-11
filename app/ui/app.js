@@ -344,7 +344,7 @@ function createRow(p) {
   el.querySelector(".tool-logo").innerHTML = providerLogo(p.id) || "•";
   const status = document.createElement("div");
   status.className = "col-status";
-  status.innerHTML = `<span class="state"></span><span class="reset-credit-pill" hidden></span>`;
+  status.innerHTML = `<span class="state"></span><span class="reset-credit-pill" hidden></span><span class="reset-credit-exp" hidden></span>`;
   const primaryLabel = p.meta?.primaryLabel || "5 saatlik";
   const secondaryLabel = p.meta?.secondaryLabel || "Haftalık";
   el.append(createMeter(primaryLabel), createMeter(secondaryLabel), status);
@@ -375,21 +375,38 @@ function updateRow(el, p, { isNew }, ctx) {
   stateEl.textContent = statusLabelFor(p, badge.severity, ctx.protectedIdleIds.includes(p.id));
 
   const rcEl = el.querySelector(".reset-credit-pill");
+  const rcExpEl = el.querySelector(".reset-credit-exp");
   const rc = p.resetCredits;
   if (rcEl && rc && rc.available > 0) {
     const d = dictFor(state.snapshot?.settings?.language);
     const alert = p.resetCreditAlert;
-    const suffix = alert?.remainingHours != null ? ` · ${alert.remainingHours}sa` : "";
     rcEl.hidden = false;
-    rcEl.textContent = `↻ ${d.resetCreditPillFmt(rc.available)}${suffix}`;
+    rcEl.textContent = `↻ ${d.resetCreditPillFmt(rc.available)}`;
     rcEl.className = `reset-credit-pill${
       alert?.level === "critical" ? " is-danger" : alert ? " is-warn" : ""
     }`;
     const src = rc.source === "auto" ? d.resetCreditAuto : d.resetCreditManual;
-    const expStr = rc.earliestExpiresAt ? ` · ${formatResetClock(rc.earliestExpiresAt)}` : "";
-    rcEl.title = `${src}${expStr}`;
-  } else if (rcEl) {
-    rcEl.hidden = true;
+    const expClock = rc.earliestExpiresAt ? formatResetClock(rc.earliestExpiresAt) : "";
+    rcEl.title = expClock ? `${src} · ${expClock}` : src;
+
+    if (rcExpEl && rc.earliestExpiresAt) {
+      const remSec = Math.max(0, rc.earliestExpiresAt - ctx.nowSec);
+      const remDays = Math.floor(remSec / 86400);
+      const remHours = Math.max(1, Math.ceil(remSec / 3600));
+      const dt = new Date(rc.earliestExpiresAt * 1000);
+      const dateStr = remDays >= 2 ? `${pad2(dt.getDate())}.${pad2(dt.getMonth() + 1)}` : expClock;
+      rcExpEl.hidden = false;
+      rcExpEl.textContent = d.resetCreditExpFmt(remDays, remHours, dateStr);
+      rcExpEl.className = `reset-credit-exp${
+        alert?.level === "critical" ? " is-danger" : alert ? " is-warn" : ""
+      }`;
+      rcExpEl.title = `${src} · ${expClock}`;
+    } else if (rcExpEl) {
+      rcExpEl.hidden = true;
+    }
+  } else {
+    if (rcEl) rcEl.hidden = true;
+    if (rcExpEl) rcExpEl.hidden = true;
   }
 }
 
