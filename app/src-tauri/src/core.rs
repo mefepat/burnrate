@@ -3,7 +3,7 @@ use crate::collectors::claude_oauth::sync_claude_usage;
 use crate::collectors::codex_live::sync_codex_usage;
 use crate::collectors::copilot_live::sync_copilot_usage;
 use crate::collectors::gemini_cli_live::sync_gemini_cli_usage;
-use crate::collectors::collect_all;
+use crate::collectors::{collect_all, live};
 use crate::config::{
     AppPaths, ANTIGRAVITY_POLL_SEC, CLAUDE_FORCE_GAP_SEC, CLAUDE_POLL_SEC, CODEX_POLL_SEC,
     COPILOT_POLL_SEC, FORCE_MIN_GAP_SEC, GEMINI_CLI_POLL_SEC, POLL_INTERVAL_MS,
@@ -61,19 +61,44 @@ pub fn send_native_toast(app: &AppHandle, title: &str, body: &str) -> Result<(),
         .map_err(|e| e.to_string())
 }
 
+/// Returns true when `creds_file` was modified after the last recorded sync attempt in
+/// `cache_file` (e.g. the user just ran `/login`), so we should re-sync immediately.
+fn creds_updated_since_check(creds_file: &std::path::Path, cache_file: &std::path::Path) -> bool {
+    let Some(cache) = live::read_cache(cache_file) else {
+        return false;
+    };
+    if cache.status == Some(429) {
+        return false;
+    }
+    let Some(checked_at) = cache.checked_at else {
+        return false;
+    };
+    let mtime = fs::metadata(creds_file)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs() as i64);
+    mtime.is_some_and(|m| m > checked_at)
+}
+
 /// Claims a source for syncing if its poll interval (or, when forced, the minimum gap)
-/// has passed since the last attempt.
+/// has passed since the last attempt, or if `immediate` is true (e.g. fresh login).
 fn claim(
     core: &Core,
     key: &'static str,
     interval_sec: u64,
     force_gap_sec: u64,
     force: bool,
+    immediate: bool,
 ) -> bool {
     let Ok(mut map) = core.last_sync.lock() else {
         return false;
     };
-    let gap = Duration::from_secs(if force { force_gap_sec } else { interval_sec });
+    let gap = if immediate {
+        Duration::from_secs(3)
+    } else {
+        Duration::from_secs(if force { force_gap_sec } else { interval_sec })
+    };
     if map.get(key).is_some_and(|t| t.elapsed() < gap) {
         return false;
     }
@@ -84,23 +109,52 @@ fn claim(
 /// Contacts the live sources that are due, in parallel.
 fn sync_sources(core: &Core, force: bool, active: impl Fn(&str) -> bool) {
     let p = &core.paths;
+    let claude_fresh_creds = creds_updated_since_check(&p.claude_creds_file, &p.claude_usage_cache_file);
+    let codex_fresh_creds = creds_updated_since_check(&p.codex_auth_file, &p.codex_usage_cache_file);
+    let gemini_fresh_creds =
+        creds_updated_since_check(&p.gemini_cli_creds_file, &p.gemini_cli_usage_cache_file);
     std::thread::scope(|s| {
-        if active("claude") && claim(core, "claude", CLAUDE_POLL_SEC, CLAUDE_FORCE_GAP_SEC, force) {
+        if active("claude")
+            && claim(
+                core,
+                "claude",
+                CLAUDE_POLL_SEC,
+                CLAUDE_FORCE_GAP_SEC,
+                force,
+                claude_fresh_creds,
+            )
+        {
+            let claude_force = force || claude_fresh_creds;
             s.spawn(move || {
-                sync_claude_usage(&p.claude_creds_file, &p.claude_usage_cache_file, force)
+                sync_claude_usage(
+                    &p.claude_creds_file,
+                    &p.claude_usage_cache_file,
+                    claude_force,
+                )
             });
         }
-        if active("codex") && claim(core, "codex", CODEX_POLL_SEC, FORCE_MIN_GAP_SEC, force) {
+        if active("codex")
+            && claim(
+                core,
+                "codex",
+                CODEX_POLL_SEC,
+                FORCE_MIN_GAP_SEC,
+                force,
+                codex_fresh_creds,
+            )
+        {
             s.spawn(|| sync_codex_usage(&p.codex_auth_file, &p.codex_usage_cache_file));
         }
         if active("antigravity")
             && claim(
-            core,
-            "antigravity",
-            ANTIGRAVITY_POLL_SEC,
-            FORCE_MIN_GAP_SEC,
-            force,
-        ) {
+                core,
+                "antigravity",
+                ANTIGRAVITY_POLL_SEC,
+                FORCE_MIN_GAP_SEC,
+                force,
+                false,
+            )
+        {
             s.spawn(|| {
                 sync_antigravity_usage(&p.antigravity_daemon_dir, &p.antigravity_usage_cache_file)
             });
@@ -112,6 +166,7 @@ fn sync_sources(core: &Core, force: bool, active: impl Fn(&str) -> bool) {
                 GEMINI_CLI_POLL_SEC,
                 FORCE_MIN_GAP_SEC,
                 force,
+                gemini_fresh_creds,
             )
         {
             s.spawn(|| {
@@ -119,7 +174,14 @@ fn sync_sources(core: &Core, force: bool, active: impl Fn(&str) -> bool) {
             });
         }
         if active("copilot")
-            && claim(core, "copilot", COPILOT_POLL_SEC, FORCE_MIN_GAP_SEC, force)
+            && claim(
+                core,
+                "copilot",
+                COPILOT_POLL_SEC,
+                FORCE_MIN_GAP_SEC,
+                force,
+                false,
+            )
         {
             s.spawn(|| sync_copilot_usage(&p.copilot_apps_files, &p.copilot_usage_cache_file));
         }
