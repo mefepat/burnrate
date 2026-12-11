@@ -19,12 +19,14 @@
   </head>
   <body>
     <div class="page-shell">
-      <header class="top-nav">
+      <div id="nav-sentinel" class="nav-sentinel" aria-hidden="true"></div>
+      <header id="top-nav" class="top-nav">
         <div class="brand">
           <h1 class="wordmark">Burnrate</h1>
         </div>
 
-        <nav class="view-tabs" role="tablist" aria-label="Sayfalar">
+        <nav id="view-tabs" class="view-tabs" role="tablist" aria-label="Sayfalar">
+          <span class="view-tab-pill" aria-hidden="true"></span>
           <button id="tab-quotas" class="view-tab" type="button" role="tab" data-view="quotas" aria-selected="true" aria-controls="panel-quotas" data-i18n="tabQuotas">Kotalar</button>
           <button id="tab-tasks" class="view-tab" type="button" role="tab" data-view="tasks" aria-selected="false" aria-controls="panel-tasks">
             <span data-i18n="tabTasks">İşler</span>

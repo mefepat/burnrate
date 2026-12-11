@@ -54,6 +54,13 @@
   --radius-pill: 999px;
 
   --shadow-float: 0 4px 20px #0000000a;
+  --nav-glass: color-mix(in srgb, var(--surface) 82%, transparent);
+  --nav-border: color-mix(in srgb, var(--border-mid) 55%, transparent);
+  --nav-shadow: 0 10px 28px -12px rgba(17, 17, 17, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --tab-track: color-mix(in srgb, var(--surface-2) 78%, transparent);
+  --tab-pill: var(--surface);
+  --tab-pill-border: color-mix(in srgb, var(--border-mid) 45%, transparent);
+  --tab-pill-shadow: 0 1px 3px rgba(17, 17, 17, 0.08);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Motion. js/motion.js overwrites the --spring-* pairs with linear() curves derived
@@ -88,6 +95,13 @@ html[data-theme="dark"] {
   --btn-bg: #ededed;
   --btn-text: #0e0e0e;
   --shadow-float: 0 4px 20px #00000066;
+  --nav-glass: color-mix(in srgb, var(--surface) 78%, transparent);
+  --nav-border: color-mix(in srgb, var(--border-mid) 42%, transparent);
+  --nav-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --tab-track: color-mix(in srgb, var(--surface) 92%, var(--background));
+  --tab-pill: var(--surface-2);
+  --tab-pill-border: color-mix(in srgb, var(--border-mid) 55%, transparent);
+  --tab-pill-shadow: 0 1px 4px rgba(0, 0, 0, 0.36);
   color-scheme: dark;
 }
 
@@ -145,19 +159,50 @@ input {
   padding: 0 32px 32px;
 }
 
+.nav-sentinel {
+  height: 1px;
+  width: 100%;
+  pointer-events: none;
+}
+
 .top-nav {
+  position: sticky;
+  top: 12px;
+  z-index: 40;
   height: 56px;
-  display: flex;
+  margin-top: 8px;
+  padding: 0 4px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
-  border-bottom: 1px solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  transition:
+    height 260ms var(--ease-out),
+    padding 260ms var(--ease-out),
+    background-color 260ms var(--ease-out),
+    border-color 260ms var(--ease-out),
+    box-shadow 260ms var(--ease-out);
+}
+
+.top-nav[data-scrolled="true"] {
+  height: 48px;
+  padding: 0 10px 0 18px;
+  background: var(--nav-glass);
+  border-color: var(--nav-border);
+  box-shadow: var(--nav-shadow);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
 }
 
 .brand {
+  justify-self: start;
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
 .wordmark {
@@ -168,9 +213,15 @@ input {
   font-weight: 400;
   line-height: 1;
   letter-spacing: -0.01em;
+  transition: font-size 260ms var(--ease-out);
+}
+
+.top-nav[data-scrolled="true"] .wordmark {
+  font-size: 1.25rem;
 }
 
 .nav-actions {
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -757,6 +808,7 @@ html.is-compact body {
   background: transparent;
 }
 
+body.is-compact .nav-sentinel,
 body.is-compact .top-nav,
 body.is-compact #full-workspace,
 body.is-compact .site-foot { display: none; }
@@ -1367,6 +1419,18 @@ html[data-theme="light"] .mini-bar { border-color: #d9d9d9; }
   .task { grid-template-columns: minmax(0, 1fr) auto; }
   .task-size { display: none; }
   .page-shell { padding: 0 16px 24px; }
+  .top-nav {
+    top: 8px;
+    grid-template-columns: auto 1fr auto;
+    gap: 8px;
+  }
+  .top-nav[data-scrolled="true"] {
+    padding: 0 8px 0 14px;
+  }
+  .view-tab {
+    padding: 0 10px;
+    font-size: 0.8125rem;
+  }
   .conn,
   .nav-sep { display: none; }
   .verdict-title { font-size: 1.875rem; }
@@ -1776,43 +1840,60 @@ html[data-theme="dark"] .task-modal-backdrop {
 
 /* ---------- 3-Tab Navigation (Kotalar · İşler · Verim) ---------- */
 .view-tabs {
+  justify-self: center;
+  position: relative;
   display: inline-flex;
-  align-self: stretch;
-  align-items: stretch;
-  gap: 16px;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--tab-track);
+  border: 1px solid var(--border-soft);
+}
+
+.view-tab-pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  z-index: 0;
+  border-radius: var(--radius-pill);
+  background: var(--tab-pill);
+  border: 1px solid var(--tab-pill-border);
+  box-shadow: var(--tab-pill-shadow);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, width;
+}
+
+.view-tabs[data-ready="true"] .view-tab-pill {
+  transition:
+    transform var(--spring-snappy-dur) var(--spring-snappy),
+    width var(--spring-snappy-dur) var(--spring-snappy),
+    opacity 160ms var(--ease-out);
 }
 
 .view-tab {
   appearance: none;
   position: relative;
+  z-index: 1;
   border: 0;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  min-height: 44px;
-  padding: 0 8px;
-  border-radius: 0;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--muted);
   font-family: var(--font-sans);
-  font-size: 0.875rem;
+  font-size: 0.84375rem;
   font-weight: 500;
   letter-spacing: 0;
   white-space: nowrap;
   cursor: pointer;
   transition: color 160ms var(--ease-out);
-}
-
-.view-tab::after {
-  content: "";
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: -1px;
-  height: 2px;
-  background: currentColor;
-  opacity: 0;
-  transition: opacity 160ms var(--ease-out);
 }
 
 .view-tab:hover {
@@ -1823,12 +1904,17 @@ html[data-theme="dark"] .task-modal-backdrop {
   color: var(--ink);
 }
 
-.view-tab[aria-selected="true"]::after {
-  opacity: 1;
+.view-tab:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
 }
 
-.view-tab:focus-visible {
-  outline-offset: -4px;
+@media (prefers-reduced-motion: reduce) {
+  .top-nav,
+  .wordmark,
+  .view-tabs[data-ready="true"] .view-tab-pill {
+    transition: none !important;
+  }
 }
 
 .tab-badge {

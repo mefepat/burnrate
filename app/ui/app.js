@@ -10,6 +10,7 @@ import { readPrefs, windowTone, providerTone, shownUsage, toneFromUsage } from "
 import { reconcileKeyed, setTone } from "./js/dom.js";
 import { initTasks, renderTasks } from "./js/tasks.js";
 import { applyStaticI18n, currencySymbol, dictFor } from "./js/i18n.js";
+import { initNav } from "./js/nav.js";
 
 installSpringTokens();
 
@@ -726,6 +727,7 @@ function renderSnapshot(snapshot) {
   renderTools(snapshot.tools || [], cfg.disabledTools || []);
   renderUpdateBanner(snapshot.updateAvailable);
   renderTasksTabSummary(snapshot);
+  nav.syncIndicator({ immediate: true });
   if (!state.compact) renderTasks(snapshot);
   syncAppearanceControls(cfg, prefs);
 
@@ -753,6 +755,12 @@ function renderSnapshot(snapshot) {
   populateSettingsForm(cfg);
 }
 
+const nav = initNav({
+  navEl: document.getElementById("top-nav"),
+  sentinelEl: document.getElementById("nav-sentinel"),
+  tabsEl: document.getElementById("view-tabs")
+});
+
 function setView(view) {
   if (!["quotas", "tasks", "efficiency"].includes(view)) return;
   state.view = view;
@@ -763,6 +771,7 @@ function setView(view) {
   document.querySelectorAll(".view-panel").forEach((panel) => {
     panel.hidden = panel.dataset.viewPanel !== view;
   });
+  nav.syncIndicator();
 }
 
 document.querySelectorAll(".view-tab").forEach((btn) => {
