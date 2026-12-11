@@ -244,7 +244,9 @@ pub fn collect_codex(sessions_dir: &Path, usage_cache_file: &Path, now_sec: i64)
     } else {
         live::last_error(cache.as_ref())
     };
-    live::build_provider("codex", "Codex", reading, error, model, meta, now_sec)
+    let mut provider = live::build_provider("codex", "Codex", reading, error, model, meta, now_sec);
+    provider.reset_credits = cache.as_ref().and_then(|c| c.reset_credits.clone());
+    provider
 }
 
 #[cfg(test)]

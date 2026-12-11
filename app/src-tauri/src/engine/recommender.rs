@@ -36,6 +36,13 @@ pub fn build_recommendation(providers: &[AnalyzedProvider]) -> Recommendation {
                 alert,
             });
         }
+        if let Some(ref alert) = p.reset_credit_alert {
+            alerts.push(AlertCandidate {
+                priority: if alert.level == "critical" { 90 } else { 70 },
+                provider: p,
+                alert,
+            });
+        }
     }
 
     alerts.sort_by(|a, b| {
@@ -46,6 +53,17 @@ pub fn build_recommendation(providers: &[AnalyzedProvider]) -> Recommendation {
 
     if let Some(top) = alerts.first() {
         let is_critical = top.alert.level == "critical";
+        let action = if top.alert.kind == "resetCredit" {
+            format!(
+                "Süresi dolmadan {} içindeki sıfırlama hakkını değerlendirmeyi düşünebilirsin.",
+                top.provider.name
+            )
+        } else {
+            format!(
+                "Ağır refactor, analiz veya uzun görevleri şimdi {} tarafına yönlendir.",
+                top.provider.name
+            )
+        };
         return Recommendation {
             tone: if is_critical {
                 "critical".to_string()
@@ -53,10 +71,7 @@ pub fn build_recommendation(providers: &[AnalyzedProvider]) -> Recommendation {
                 "burn".to_string()
             },
             headline: format!("{}: {}", top.provider.name, top.alert.message),
-            action: format!(
-                "Ağır refactor, analiz veya uzun görevleri şimdi {} tarafına yönlendir.",
-                top.provider.name
-            ),
+            action,
             target_provider_id: Some(top.provider.id.clone()),
             alert_count: alerts.len(),
             protected_idle_ids: Vec::new(),
@@ -87,19 +102,55 @@ pub fn build_recommendation(providers: &[AnalyzedProvider]) -> Recommendation {
         cands.into_iter().next()
     };
 
-    if let (Some(nc), Some(bh)) = (near_cap, best_headroom) {
-        if bh.id != nc.id {
+    if let Some(nc) = near_cap {
+        let nc_credits = nc.reset_credits.as_ref().map(|r| r.available).unwrap_or(0);
+        if let Some(bh) = best_headroom {
+            if bh.id != nc.id {
+                let (headline, action) = if nc_credits > 0 {
+                    (
+                        format!(
+                            "{} sınıra yaklaştı ({nc_credits} sıfırlama hakkın var); {} tarafında da alan var.",
+                            nc.name, bh.name
+                        ),
+                        format!(
+                            "{} kotasını sıfırlayıp devam edebilir ya da sıradaki işleri {} üzerinden yürütebilirsin.",
+                            nc.name, bh.name
+                        ),
+                    )
+                } else {
+                    (
+                        format!(
+                            "{} sınıra yaklaştı; {} tarafında alan var.",
+                            nc.name, bh.name
+                        ),
+                        format!(
+                            "Limit takılmamak için sıradaki işleri {} üzerinden yürüt.",
+                            bh.name
+                        ),
+                    )
+                };
+                return Recommendation {
+                    tone: "caution".to_string(),
+                    headline,
+                    action,
+                    target_provider_id: Some(bh.id.clone()),
+                    alert_count: 0,
+                    protected_idle_ids: Vec::new(),
+                };
+            }
+        }
+        if nc_credits > 0 {
             return Recommendation {
                 tone: "caution".to_string(),
                 headline: format!(
-                    "{} sınıra yaklaştı; {} tarafında alan var.",
-                    nc.name, bh.name
+                    "{} sınıra yaklaştı; {nc_credits} sıfırlama hakkın hazır.",
+                    nc.name
                 ),
                 action: format!(
-                    "Limit takılmamak için sıradaki işleri {} üzerinden yürüt.",
-                    bh.name
+                    "İstersen {} içinden sıfırlama hakkını kullanıp kesintisiz devam edebilirsin.",
+                    nc.name
                 ),
-                target_provider_id: Some(bh.id.clone()),
+                target_provider_id: Some(nc.id.clone()),
                 alert_count: 0,
                 protected_idle_ids: Vec::new(),
             };
@@ -211,6 +262,7 @@ mod tests {
             model: None,
             five_hour: five,
             seven_day: seven,
+            reset_credits: None,
             meta: Map::new(),
         }
     }
@@ -295,5 +347,27 @@ mod tests {
         assert_eq!(rec.tone, "surplus");
         assert_eq!(rec.protected_idle_ids, vec!["codex".to_string()]);
         assert_eq!(rec.target_provider_id.as_deref(), Some("claude"));
+    }
+
+    #[test]
+    fn near_cap_mentions_available_reset_credits() {
+        use crate::model::ResetCredits;
+        let now_sec = 1_700_000_000;
+        let mut codex = make_raw(
+            "codex",
+            "Codex",
+            RawWindow::simple(Some(96.0), Some(now_sec + 2 * 3600), FIVE_HOUR_SEC, "active"),
+            RawWindow::simple(Some(50.0), Some(now_sec + 4 * 86400), SEVEN_DAY_SEC, "active"),
+        );
+        codex.reset_credits = Some(ResetCredits {
+            available: 1,
+            earliest_expires_at: None,
+            source: "auto".into(),
+        });
+        let analyzed = analyze_providers(vec![codex], &Settings::default(), now_sec);
+        let rec = build_recommendation(&analyzed);
+        assert_eq!(rec.tone, "caution");
+        assert!(rec.headline.contains("1 sıfırlama hakkın"), "{}", rec.headline);
+        assert_eq!(rec.target_provider_id.as_deref(), Some("codex"));
     }
 }

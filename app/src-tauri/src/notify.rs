@@ -81,6 +81,31 @@ where
                 });
             }
         }
+
+        if let (Some(ref alert), Some(exp)) = (
+            &provider.reset_credit_alert,
+            provider
+                .reset_credits
+                .as_ref()
+                .and_then(|r| r.earliest_expires_at),
+        ) {
+            let dedup_key = format!("{}:resetCredit:{}:{}", provider.id, exp, alert.level);
+            let cooling_down = sent
+                .get(&dedup_key)
+                .is_some_and(|&last_sent| now_sec - last_sent < cooldown_sec);
+            if !cooling_down {
+                let title = format!("Sıfırlama Hakkı Doluyor • {}", provider.name);
+                let body = format!("{} Süresi geçmeden değerlendirebilirsin.", alert.message);
+                if sender(&title, &body) {
+                    sent.insert(dedup_key.clone(), now_sec);
+                    dispatched.push(DispatchedNotification {
+                        dedup_key,
+                        title,
+                        body,
+                    });
+                }
+            }
+        }
     }
 
     // A fresh window is announced once per window, and only when a task is waiting.
@@ -159,6 +184,7 @@ mod tests {
                     SEVEN_DAY_SEC,
                     "active",
                 ),
+                reset_credits: None,
                 meta: Map::new(),
             }],
             &crate::model::Settings::default(),
@@ -214,6 +240,7 @@ mod tests {
             model: None,
             five_hour: RawWindow::simple(Some(used5), Some(now_sec + resets_in), FIVE_HOUR_SEC, "active"),
             seven_day: RawWindow::simple(Some(20.0), Some(now_sec + 4 * 86400), SEVEN_DAY_SEC, "active"),
+            reset_credits: None,
             meta: Map::new(),
         };
         let settings = crate::model::Settings::default();

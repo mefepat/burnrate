@@ -343,7 +343,7 @@ function createRow(p) {
   el.querySelector(".tool-logo").innerHTML = providerLogo(p.id) || "•";
   const status = document.createElement("div");
   status.className = "col-status";
-  status.innerHTML = `<span class="state"></span>`;
+  status.innerHTML = `<span class="state"></span><span class="reset-credit-pill" hidden></span>`;
   const primaryLabel = p.meta?.primaryLabel || "5 saatlik";
   const secondaryLabel = p.meta?.secondaryLabel || "Haftalık";
   el.append(createMeter(primaryLabel), createMeter(secondaryLabel), status);
@@ -372,6 +372,24 @@ function updateRow(el, p, { isNew }, ctx) {
   const stateEl = el.querySelector(".state");
   stateEl.className = `state sev-${badge.severity}`;
   stateEl.textContent = statusLabelFor(p, badge.severity, ctx.protectedIdleIds.includes(p.id));
+
+  const rcEl = el.querySelector(".reset-credit-pill");
+  const rc = p.resetCredits;
+  if (rcEl && rc && rc.available > 0) {
+    const d = dictFor(state.snapshot?.settings?.language);
+    const alert = p.resetCreditAlert;
+    const suffix = alert?.remainingHours != null ? ` · ${alert.remainingHours}sa` : "";
+    rcEl.hidden = false;
+    rcEl.textContent = `↻ ${d.resetCreditPillFmt(rc.available)}${suffix}`;
+    rcEl.className = `reset-credit-pill${
+      alert?.level === "critical" ? " is-danger" : alert ? " is-warn" : ""
+    }`;
+    const src = rc.source === "auto" ? d.resetCreditAuto : d.resetCreditManual;
+    const expStr = rc.earliestExpiresAt ? ` · ${formatResetClock(rc.earliestExpiresAt)}` : "";
+    rcEl.title = `${src}${expStr}`;
+  } else if (rcEl) {
+    rcEl.hidden = true;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -818,6 +836,28 @@ function renderTools(tools, disabled) {
   els.toolsList.innerHTML = [...tracked, ...others].map(row).join("");
 }
 
+const RESET_CREDIT_TOOLS = [
+  ["claude", "Claude"],
+  ["codex", "Codex"],
+  ["antigravity", "Antigravity"]
+];
+
+function unixToDateInput(ts) {
+  if (!ts) return "";
+  const d = new Date(ts * 1000);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+function dateInputToEndOfDayUnix(val) {
+  if (!val || typeof val !== "string") return null;
+  const parts = val.split("-").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const d = new Date(parts[0], parts[1] - 1, parts[2], 23, 59, 59);
+  const ts = Math.floor(d.getTime() / 1000);
+  return Number.isFinite(ts) && ts > 0 ? ts : null;
+}
+
 function populateSettingsForm(settings) {
   if (!settings) return;
   for (const [key, val] of Object.entries(settings)) {
@@ -827,6 +867,18 @@ function populateSettingsForm(settings) {
       input.checked = Boolean(val);
     } else if (document.activeElement !== input) {
       input.value = val;
+    }
+  }
+  const manual = settings.manualResetCredits || {};
+  for (const [id] of RESET_CREDIT_TOOLS) {
+    const entry = manual[id];
+    const countEl = document.getElementById(`set-resetCount-${id}`);
+    const expEl = document.getElementById(`set-resetExp-${id}`);
+    if (countEl && document.activeElement !== countEl) {
+      countEl.value = entry?.count ?? 0;
+    }
+    if (expEl && document.activeElement !== expEl) {
+      expEl.value = unixToDateInput(entry?.expiresAt);
     }
   }
 }
@@ -1098,6 +1150,12 @@ els.settingsForm.addEventListener("change", (ev) => {
 
 async function saveSettings() {
   const fd = new FormData(els.settingsForm);
+  const manualResetCredits = {};
+  for (const [id, cap] of RESET_CREDIT_TOOLS) {
+    const count = Math.max(0, Math.min(99, Math.round(Number(fd.get(`resetCount${cap}`)) || 0)));
+    const expiresAt = dateInputToEndOfDayUnix(fd.get(`resetExp${cap}`));
+    manualResetCredits[id] = count > 0 ? { count, expiresAt } : null;
+  }
   const payload = {
     burnAlertMinutes: Number(fd.get("burnAlertMinutes")),
     burnCriticalMinutes: Number(fd.get("burnCriticalMinutes")),
@@ -1112,7 +1170,8 @@ async function saveSettings() {
     currency: fd.get("currency") || "TRY",
     numberColorMode: fd.get("numberColorMode") || "threshold",
     numberWarnPct: Number(fd.get("numberWarnPct")),
-    numberDangerPct: Number(fd.get("numberDangerPct"))
+    numberDangerPct: Number(fd.get("numberDangerPct")),
+    manualResetCredits
   };
   if (payload.numberDangerPct <= payload.numberWarnPct) {
     els.settingsFeedback.textContent = "Kırmızı eşik turuncudan büyük olmalı";

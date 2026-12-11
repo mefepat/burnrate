@@ -276,6 +276,28 @@
           </fieldset>
 
           <fieldset class="set-section">
+            <legend class="sc-label" data-i18n="resetCreditsTitle">Sıfırlama hakları</legend>
+            <p class="set-help" data-i18n="resetCreditsHelp">Codex sıfırlama hakları otomatik okunmaya çalışılır. Otomatik veri yoksa ya da diğer araçlar için buradan elle girebilirsin.</p>
+            <div class="reset-credits-grid">
+              <div class="reset-credit-row">
+                <label class="reset-credit-name" for="set-resetCount-claude">Claude</label>
+                <div class="input-unit"><input id="set-resetCount-claude" name="resetCountClaude" type="number" min="0" max="99" step="1" value="0" /><span data-i18n="resetCreditCountLabel">hak</span></div>
+                <input id="set-resetExp-claude" name="resetExpClaude" type="date" class="date-input" aria-label="Claude son tarih" />
+              </div>
+              <div class="reset-credit-row">
+                <label class="reset-credit-name" for="set-resetCount-codex">Codex</label>
+                <div class="input-unit"><input id="set-resetCount-codex" name="resetCountCodex" type="number" min="0" max="99" step="1" value="0" /><span data-i18n="resetCreditCountLabel">hak</span></div>
+                <input id="set-resetExp-codex" name="resetExpCodex" type="date" class="date-input" aria-label="Codex son tarih" />
+              </div>
+              <div class="reset-credit-row">
+                <label class="reset-credit-name" for="set-resetCount-antigravity">Antigravity</label>
+                <div class="input-unit"><input id="set-resetCount-antigravity" name="resetCountAntigravity" type="number" min="0" max="99" step="1" value="0" /><span data-i18n="resetCreditCountLabel">hak</span></div>
+                <input id="set-resetExp-antigravity" name="resetExpAntigravity" type="date" class="date-input" aria-label="Antigravity son tarih" />
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="set-section">
             <legend class="sc-label">Görünüm</legend>
             <div class="field">
               <span class="field-label" id="lbl-language" data-i18n="languageLabel">Dil</span>

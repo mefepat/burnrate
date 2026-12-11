@@ -27,6 +27,28 @@ pub struct Settings {
     pub monthly_cost_try_antigravity: i64,
     /// Tool ids (claude, codex, antigravity) the user turned off.
     pub disabled_tools: Vec<String>,
+    /// User-entered reset rights per base tool id ("claude", "codex", "antigravity").
+    /// Used when a provider has no automatic reset-credit endpoint or as fallback.
+    pub manual_reset_credits: HashMap<String, ManualResetCredit>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ManualResetCredit {
+    pub count: u32,
+    /// Optional expiry timestamp (unix seconds).
+    pub expires_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ResetCredits {
+    /// Number of currently available reset rights.
+    pub available: u32,
+    /// Earliest expiry timestamp (unix seconds) among available rights, if known.
+    pub earliest_expires_at: Option<i64>,
+    /// "auto" (read from provider API) or "manual" (entered by the user).
+    pub source: String,
 }
 
 impl Default for Settings {
@@ -49,6 +71,7 @@ impl Default for Settings {
             monthly_cost_try_codex: 900,
             monthly_cost_try_antigravity: 0,
             disabled_tools: Vec::new(),
+            manual_reset_credits: HashMap::new(),
         }
     }
 }
@@ -186,6 +209,8 @@ pub struct RawProvider {
     pub model: Option<String>,
     pub five_hour: RawWindow,
     pub seven_day: RawWindow,
+    #[serde(default)]
+    pub reset_credits: Option<ResetCredits>,
     pub meta: Map<String, Value>,
 }
 
@@ -202,6 +227,10 @@ pub struct AnalyzedProvider {
     pub model: Option<String>,
     pub five_hour: AnalyzedWindow,
     pub seven_day: AnalyzedWindow,
+    #[serde(default)]
+    pub reset_credits: Option<ResetCredits>,
+    #[serde(default)]
+    pub reset_credit_alert: Option<WindowAlert>,
     pub meta: Map<String, Value>,
 }
 

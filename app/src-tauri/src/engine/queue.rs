@@ -67,9 +67,11 @@ fn moment_for(p: &AnalyzedProvider) -> Option<Moment<'_>> {
         .seven_day
         .used_pct
         .map(|u| (100.0 - u).round().clamp(0.0, 100.0) as i64);
+    let reset_credits = p.reset_credits.as_ref().map(|r| r.available).unwrap_or(0);
+    let has_reset = reset_credits > 0;
     let min_of = |sec: Option<i64>| sec.map(|s| (s as f64 / 60.0).ceil() as i64);
 
-    let (reason, remaining_min, context) = if p.five_hour.alert.is_some() && free5 >= 5 {
+    let (reason, remaining_min, mut context) = if p.five_hour.alert.is_some() && free5 >= 5 {
         let rem = p
             .five_hour
             .alert
@@ -88,7 +90,7 @@ fn moment_for(p: &AnalyzedProvider) -> Option<Moment<'_>> {
         if p.five_hour.status_code == "idle_reset"
             || elapsed > FRESH_ELAPSED_PCT
             || used5 > FRESH_USED_PCT
-            || weekly_free.is_some_and(|w| w < WEEKLY_EMPTY_PCT)
+            || (!has_reset && weekly_free.is_some_and(|w| w < WEEKLY_EMPTY_PCT))
         {
             return None;
         }
@@ -98,7 +100,11 @@ fn moment_for(p: &AnalyzedProvider) -> Option<Moment<'_>> {
 
     let mut budget = free5;
     if reason != "weekly" && weekly_free.is_some_and(|w| w < WEEKLY_TIGHT_PCT) {
-        budget = budget.min(cost_pct("small"));
+        if has_reset {
+            context.push_str(&format!(" · {reset_credits} sıfırlama hakkı"));
+        } else {
+            budget = budget.min(cost_pct("small"));
+        }
     }
 
     Some(Moment {
@@ -193,6 +199,7 @@ mod tests {
                 model: None,
                 five_hour: RawWindow::simple(Some(used5), Some(NOW + resets5_in), FIVE_HOUR_SEC, "active"),
                 seven_day: RawWindow::simple(Some(used7), Some(NOW + resets7_in), SEVEN_DAY_SEC, "active"),
+                reset_credits: None,
                 meta: Map::new(),
             }],
             &Settings::default(),
@@ -263,6 +270,21 @@ mod tests {
         let tasks = vec![task("s", "any", "small", 1), task("l", "any", "large", 2)];
         let s = suggest_tasks(&[p], &tasks, NOW);
         assert_eq!(s[0].task_id, "s");
+    }
+
+    #[test]
+    fn reset_credits_unlock_large_tasks_even_when_weekly_is_tight() {
+        use crate::model::ResetCredits;
+        let mut p = provider("codex", 2.0, FIVE_HOUR_SEC - 10 * 60, 80.0, 3 * 86400);
+        p.reset_credits = Some(ResetCredits {
+            available: 1,
+            earliest_expires_at: None,
+            source: "auto".into(),
+        });
+        let tasks = vec![task("s", "any", "small", 1), task("l", "any", "large", 2)];
+        let s = suggest_tasks(&[p], &tasks, NOW);
+        assert_eq!(s[0].task_id, "l");
+        assert!(s[0].context.contains("1 sıfırlama hakkı"), "{}", s[0].context);
     }
 
     #[test]

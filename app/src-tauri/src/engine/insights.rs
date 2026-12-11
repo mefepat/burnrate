@@ -253,6 +253,7 @@ mod tests {
             is_stale: false, model: None, meta: Map::new(),
             five_hour: RawWindow::simple(Some(80.0), Some(now + 600), FIVE_HOUR_SEC, "active"),
             seven_day: RawWindow::simple(None, None, SEVEN_DAY_SEC, "unknown"),
+            reset_credits: None,
         };
         for (index, mut provider) in [raw.clone(), raw].into_iter().enumerate() {
             if index == 1 {
@@ -308,6 +309,7 @@ mod tests {
                         SEVEN_DAY_SEC,
                         "active",
                     ),
+                    reset_credits: None,
                     meta: Map::new(),
                 },
                 RawProvider {
@@ -326,6 +328,7 @@ mod tests {
                         SEVEN_DAY_SEC,
                         "active",
                     ),
+                    reset_credits: None,
                     meta: Map::new(),
                 },
             ],

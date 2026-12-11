@@ -1,5 +1,7 @@
+use crate::detect::tool_id_for_provider;
 use crate::model::{
-    round1, AnalyzedProvider, AnalyzedWindow, RawProvider, RawWindow, Settings, WindowAlert,
+    round1, AnalyzedProvider, AnalyzedWindow, RawProvider, RawWindow, ResetCredits, Settings,
+    WindowAlert,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -308,6 +310,75 @@ pub fn analyze_window(
     )
 }
 
+fn resolve_reset_credits(
+    snap: &RawProvider,
+    settings: &Settings,
+    now_sec: i64,
+) -> Option<ResetCredits> {
+    if let Some(rc) = snap.reset_credits.as_ref() {
+        let not_expired = !rc.earliest_expires_at.is_some_and(|e| e <= now_sec);
+        if rc.available > 0 && not_expired {
+            return Some(rc.clone());
+        }
+    }
+
+    let base_id = tool_id_for_provider(&snap.id);
+    if let Some(manual) = settings.manual_reset_credits.get(base_id) {
+        let not_expired = !manual.expires_at.is_some_and(|e| e <= now_sec);
+        if manual.count > 0 && not_expired {
+            return Some(ResetCredits {
+                available: manual.count,
+                earliest_expires_at: manual.expires_at,
+                source: "manual".to_string(),
+            });
+        }
+    }
+
+    snap.reset_credits.clone()
+}
+
+fn analyze_reset_credit_alert(
+    rc: Option<&ResetCredits>,
+    is_stale: bool,
+    settings: &Settings,
+    now_sec: i64,
+) -> Option<WindowAlert> {
+    let rc = rc?;
+    if rc.available == 0 {
+        return None;
+    }
+    if is_stale && rc.source == "auto" {
+        return None;
+    }
+    let exp = rc.earliest_expires_at?;
+    let rem = exp - now_sec;
+    if rem <= 0 {
+        return None;
+    }
+    let rem_hours = rem as f64 / 3600.0;
+    if rem_hours > settings.weekly_alert_hours as f64 {
+        return None;
+    }
+    let ceil_hours = rem_hours.ceil() as i64;
+    let ceil_min = (rem as f64 / 60.0).ceil() as i64;
+    let level = if rem_hours <= 6.0 {
+        "critical"
+    } else {
+        "warning"
+    };
+    Some(WindowAlert {
+        level: level.to_string(),
+        kind: "resetCredit".to_string(),
+        remaining_min: Some(ceil_min),
+        remaining_hours: Some(ceil_hours),
+        unused_pct: None,
+        message: format!(
+            "{} sıfırlama hakkının süresi {ceil_hours} sa içinde dolacak.",
+            rc.available
+        ),
+    })
+}
+
 pub fn analyze_providers(
     snapshots: Vec<RawProvider>,
     settings: &Settings,
@@ -330,6 +401,9 @@ pub fn analyze_providers(
             };
             let five_hour = analyze(&snap.five_hour, WindowKind::FiveHour);
             let seven_day = analyze(&snap.seven_day, WindowKind::SevenDay);
+            let reset_credits = resolve_reset_credits(&snap, settings, now_sec);
+            let reset_credit_alert =
+                analyze_reset_credit_alert(reset_credits.as_ref(), snap.is_stale, settings, now_sec);
             AnalyzedProvider {
                 id: snap.id,
                 name: snap.name,
@@ -341,6 +415,8 @@ pub fn analyze_providers(
                 model: snap.model,
                 five_hour,
                 seven_day,
+                reset_credits,
+                reset_credit_alert,
                 meta: snap.meta,
             }
         })
@@ -362,6 +438,7 @@ mod tests {
             model: None, meta: Default::default(),
             five_hour: RawWindow::simple(Some(20.0), Some(now + 600), FIVE_HOUR_SEC, "active"),
             seven_day: RawWindow::simple(Some(20.0), Some(now + 3_600), SEVEN_DAY_SEC, "active"),
+            reset_credits: None,
         };
         let result = analyze_providers(vec![provider], &Settings::default(), now);
         assert_eq!(result[0].five_hour.used_pct, Some(20.0));
@@ -429,5 +506,40 @@ mod tests {
         let res = analyze_window(&win, WindowKind::FiveHour, &Settings::default(), now_sec);
         assert_eq!(res.status_code, "burn_warning_time");
         assert_eq!(res.alert.as_ref().map(|a| a.level.as_str()), Some("warning"));
+    }
+
+    #[test]
+    fn resolves_manual_reset_credits_and_emits_expiry_alert() {
+        use crate::model::ManualResetCredit;
+        let now = 1_700_000_000;
+        let mut settings = Settings::default();
+        settings.manual_reset_credits.insert(
+            "claude".to_string(),
+            ManualResetCredit {
+                count: 2,
+                expires_at: Some(now + 5 * 3600),
+            },
+        );
+        let provider = RawProvider {
+            id: "claude".into(),
+            name: "Claude".into(),
+            source_type: "live".into(),
+            source_label: "CANLI".into(),
+            updated_at: Some(now),
+            stale_sec: Some(0),
+            is_stale: false,
+            model: None,
+            meta: Default::default(),
+            five_hour: RawWindow::simple(Some(50.0), Some(now + 3 * 3600), FIVE_HOUR_SEC, "active"),
+            seven_day: RawWindow::simple(Some(30.0), Some(now + 4 * 86400), SEVEN_DAY_SEC, "active"),
+            reset_credits: None,
+        };
+        let res = analyze_providers(vec![provider], &settings, now);
+        let rc = res[0].reset_credits.as_ref().expect("manual reset credits");
+        assert_eq!(rc.available, 2);
+        assert_eq!(rc.source, "manual");
+        let alert = res[0].reset_credit_alert.as_ref().expect("expiry alert");
+        assert_eq!(alert.kind, "resetCredit");
+        assert_eq!(alert.level, "critical");
     }
 }

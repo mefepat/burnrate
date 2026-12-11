@@ -1,4 +1,4 @@
-use crate::model::{parse_num, AppState, PlannedTask};
+use crate::model::{parse_i64, parse_num, AppState, ManualResetCredit, PlannedTask};
 use serde::Serialize;
 use serde_json::Value;
 use std::fs;
@@ -141,6 +141,38 @@ pub fn update_settings(partial: &Value, state_file: &Path) -> AppState {
         ids.sort();
         ids.dedup();
         state.settings.disabled_tools = ids;
+    }
+
+    if let Some(map) = obj.get("manualResetCredits").and_then(|v| v.as_object()) {
+        const KNOWN_RESET_TOOLS: [&str; 3] = ["claude", "codex", "antigravity"];
+        let mut next = state.settings.manual_reset_credits.clone();
+        for (k, v) in map {
+            if !KNOWN_RESET_TOOLS.contains(&k.as_str()) {
+                continue;
+            }
+            if v.is_null() {
+                next.remove(k);
+                continue;
+            }
+            let Some(entry) = v.as_object() else {
+                continue;
+            };
+            let count = entry
+                .get("count")
+                .and_then(parse_num)
+                .map(|n| clamp_round(n, 0, 99) as u32)
+                .unwrap_or(0);
+            if count == 0 {
+                next.remove(k);
+            } else {
+                let expires_at = entry
+                    .get("expiresAt")
+                    .and_then(parse_i64)
+                    .filter(|&ts| ts > 0);
+                next.insert(k.clone(), ManualResetCredit { count, expires_at });
+            }
+        }
+        state.settings.manual_reset_credits = next;
     }
 
     let _ = save_state(&state, state_file);
@@ -302,6 +334,30 @@ mod task_tests {
         add_task(&json!({"title": "a"}), &f, 1).unwrap();
         update_settings(&json!({"theme": "dark"}), &f);
         assert_eq!(load_state(&f).tasks.len(), 1);
+        let _ = fs::remove_file(&f);
+    }
+
+    #[test]
+    fn manual_reset_credits_save_clamp_and_clear() {
+        let f = tmp("reset-credits");
+        let s = update_settings(
+            &json!({
+                "manualResetCredits": {
+                    "claude": { "count": 2, "expiresAt": 1_800_000_000 },
+                    "codex": { "count": 150, "expiresAt": null },
+                    "unknown": { "count": 5 }
+                }
+            }),
+            &f,
+        );
+        assert_eq!(s.settings.manual_reset_credits["claude"].count, 2);
+        assert_eq!(s.settings.manual_reset_credits["claude"].expires_at, Some(1_800_000_000));
+        assert_eq!(s.settings.manual_reset_credits["codex"].count, 99);
+        assert!(!s.settings.manual_reset_credits.contains_key("unknown"));
+
+        let s2 = update_settings(&json!({ "manualResetCredits": { "claude": { "count": 0 } } }), &f);
+        assert!(!s2.settings.manual_reset_credits.contains_key("claude"));
+        assert_eq!(s2.settings.manual_reset_credits["codex"].count, 99);
         let _ = fs::remove_file(&f);
     }
 }

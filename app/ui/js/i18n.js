@@ -49,7 +49,13 @@ export const STRINGS = {
     effEmpty: "Tahmin için aylık abonelik tutarını gir ve güncel haftalık kota verisini bekle.",
     goToTasks: "İşlere git →",
     madeByPatch: "Patch tarafından yapıldı",
-    updateBtn: "Güncelle"
+    updateBtn: "Güncelle",
+    resetCreditsTitle: "Sıfırlama hakları",
+    resetCreditsHelp: "Codex sıfırlama hakları otomatik okunmaya çalışılır. Otomatik veri yoksa ya da diğer araçlar için buradan elle girebilirsin.",
+    resetCreditCountLabel: "hak",
+    resetCreditAuto: "Otomatik",
+    resetCreditManual: "Elle girildi",
+    resetCreditPillFmt: (n) => `${n} sıfırlama`
   },
   en: {
     quotaStaleLabel: "Last reading",
@@ -89,7 +95,13 @@ export const STRINGS = {
     effEmpty: "Enter a monthly subscription cost and wait for fresh weekly quota data to see estimates.",
     goToTasks: "Open tasks →",
     madeByPatch: "Made by Patch",
-    updateBtn: "Update"
+    updateBtn: "Update",
+    resetCreditsTitle: "Reset rights",
+    resetCreditsHelp: "Codex reset rights are fetched automatically when available. Enter them manually here for other agents or as a fallback.",
+    resetCreditCountLabel: "left",
+    resetCreditAuto: "Auto",
+    resetCreditManual: "Manual",
+    resetCreditPillFmt: (n) => `${n} reset${n === 1 ? "" : "s"}`
   },
   de: {
     quotaStaleLabel: "Letzter Wert",
@@ -129,7 +141,13 @@ export const STRINGS = {
     effEmpty: "Monatliche Abo-Kosten eingeben und aktuelle wöchentliche Kontingentdaten abwarten, um Schätzungen zu sehen.",
     goToTasks: "Zu Aufgaben →",
     madeByPatch: "Entwickelt von Patch",
-    updateBtn: "Aktualisieren"
+    updateBtn: "Aktualisieren",
+    resetCreditsTitle: "Reset-Kontingente",
+    resetCreditsHelp: "Codex-Resets werden nach Möglichkeit automatisch gelesen. Für andere Agenten oder als Fallback hier manuell eintragen.",
+    resetCreditCountLabel: "Stk.",
+    resetCreditAuto: "Auto",
+    resetCreditManual: "Manuell",
+    resetCreditPillFmt: (n) => `${n} Reset${n === 1 ? "" : "s"}`
   }
 };
 

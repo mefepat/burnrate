@@ -4,7 +4,7 @@
 //! these caches and never estimate percentages.
 
 use crate::config::{FIVE_HOUR_SEC, SEVEN_DAY_SEC};
-use crate::model::{RawProvider, RawWindow};
+use crate::model::{RawProvider, RawWindow, ResetCredits};
 use crate::store::atomic_write_json;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -45,6 +45,7 @@ pub struct LiveCache {
     pub five_hour: Option<LiveWindow>,
     pub seven_day: Option<LiveWindow>,
     pub groups: Vec<LiveGroup>,
+    pub reset_credits: Option<ResetCredits>,
 }
 
 pub fn now_sec() -> i64 {
@@ -186,6 +187,7 @@ pub fn build_provider_with_durations(
             model,
             five_hour: RawWindow::simple(None, None, primary_duration_sec, "awaiting_data"),
             seven_day: RawWindow::simple(None, None, secondary_duration_sec, "awaiting_data"),
+            reset_credits: None,
             meta,
         };
     };
@@ -207,6 +209,7 @@ pub fn build_provider_with_durations(
         model,
         five_hour: to_raw_window(r.five_hour, primary_duration_sec, now),
         seven_day: to_raw_window(r.seven_day, secondary_duration_sec, now),
+        reset_credits: None,
         meta,
     }
 }
